@@ -76,9 +76,11 @@ export function formatMomentumGap(delta: number): string {
  * (buildPrintStreak) but has no average or gap, and sorts after every
  * city that has one. Those trailing ties also break by city name.
  * Null when there is nobody to list. First slug wins.
+ * `asOf` stops every city on that week. Omit it for the latest print.
  */
 export function buildMomentumBoard(
   cities: readonly MomentumCity[],
+  asOf?: string | null,
 ): MomentumBoardRow[] | null {
   const seen = new Set<string>();
   const pending: Omit<MomentumBoardRow, "rank">[] = [];
@@ -87,9 +89,9 @@ export function buildMomentumBoard(
     if (!city.slug || seen.has(city.slug)) continue;
     seen.add(city.slug);
 
-    const prints = selectTrackedPrints(city.history);
-    const average = buildFourWeekAverage(city.history);
-    const streak = buildPrintStreak(city.history);
+    const prints = selectTrackedPrints(city.history, asOf);
+    const average = buildFourWeekAverage(city.history, asOf);
+    const streak = buildPrintStreak(city.history, asOf);
     const latestPrint = prints.length > 0 ? prints[prints.length - 1] : null;
 
     pending.push({

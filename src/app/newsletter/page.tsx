@@ -10,6 +10,7 @@ import { buildWeekSameStoreReads } from "@/lib/same-store";
 import { findRecordPrintsForWeek } from "@/lib/city-readout";
 import { buildBoardShakeupForWeek } from "@/lib/rank-ladder";
 import { buildPurchasingPowerBriefForWeek } from "@/lib/newsletter-purchasing-power";
+import { buildMomentumBriefForWeek } from "@/lib/newsletter-momentum";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ShareStrip } from "@/components/share-strip";
 import {
@@ -166,6 +167,7 @@ export default async function NewsletterPage() {
   const shakeup = buildBoardShakeupForWeek(cities, weekKey);
   const records = findRecordPrintsForWeek(cities, weekKey);
   const purchasingPower = buildPurchasingPowerBriefForWeek(cities, weekKey);
+  const momentum = buildMomentumBriefForWeek(cities, weekKey);
   const caption = buildNewsletterCaption({
     weekOf: latest.week_of,
     headline: latest.headline,
@@ -196,6 +198,7 @@ export default async function NewsletterPage() {
             shakeup={shakeup}
             records={records}
             purchasingPower={purchasingPower}
+            momentum={momentum}
             sameStore={Object.fromEntries(
               buildWeekSameStoreReads(cities, weekKey),
             )}
