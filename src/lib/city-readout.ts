@@ -78,20 +78,38 @@ function weekKey(weekOf: string): string {
 }
 
 /**
+ * Inclusive week cutoff. Null means the full tape. `false` means `asOf`
+ * was passed and is not a date, so the read must not fall through to latest.
+ */
+function asOfCutoff(asOf: string | null | undefined): string | null | false {
+  if (asOf == null) return null;
+  const key = weekKey(asOf);
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : false;
+}
+
+/**
  * Valid prints, oldest week first. The trading range and the record check
  * both read this series: finite, positive BPI. Does not mutate history.
  * Ties on a week keep input order, so the later row is the latest print.
+ * `asOf` drops prints after that week. A value that is not a date yields
+ * no prints.
  */
 export function selectTrackedPrints(
   history: readonly SnapshotLike[] | null | undefined,
+  asOf?: string | null,
 ): SnapshotLike[] {
+  const cutoff = asOfCutoff(asOf);
+  if (cutoff === false) return [];
   return (history ?? [])
-    .filter(
-      (s) =>
+    .filter((s) => {
+      const week = weekKey(s.week_of);
+      return (
         Number.isFinite(s.bpi_score) &&
         s.bpi_score > 0 &&
-        weekKey(s.week_of).length > 0,
-    )
+        week.length > 0 &&
+        (cutoff == null || week <= cutoff)
+      );
+    })
     .sort((a, b) => weekKey(a.week_of).localeCompare(weekKey(b.week_of)));
 }
 
@@ -322,12 +340,13 @@ export interface PrintStreak {
  * Trading Range. Each print is strictly above, strictly below, or equal to
  * the prior print. Equal is flat and ends an up or down run. A missing
  * collection week is not a print, so it does not break the run. Null when
- * fewer than two tracked prints.
+ * fewer than two tracked prints. `asOf` reads the series through that week.
  */
 export function buildPrintStreak(
   history: readonly SnapshotLike[] | null | undefined,
+  asOf?: string | null,
 ): PrintStreak | null {
-  const prints = selectTrackedPrints(history);
+  const prints = selectTrackedPrints(history, asOf);
   if (prints.length < 2) return null;
 
   const last = prints.length - 1;
@@ -370,12 +389,14 @@ function toCents(amount: number): number {
  * 4-week average BPI. The window is the latest four tracked prints,
  * including this print. Null below four prints. The mean is taken in
  * cents so a half-cent average rounds to the dollar the sentence prints.
- * Delta is this print minus that rounded average.
+ * Delta is this print minus that rounded average. `asOf` reads the series
+ * through that week, so a later print cannot move an archived issue.
  */
 export function buildFourWeekAverage(
   history: readonly SnapshotLike[] | null | undefined,
+  asOf?: string | null,
 ): FourWeekAverage | null {
-  const prints = selectTrackedPrints(history);
+  const prints = selectTrackedPrints(history, asOf);
   if (prints.length < FOUR_WEEK_AVERAGE_PRINTS) return null;
 
   const cents = prints
@@ -407,9 +428,10 @@ export interface MomentumReadout {
 /** On-page Momentum copy. Same strings the city FAQ answer uses. */
 export function buildMomentumReadout(
   history: readonly SnapshotLike[] | null | undefined,
+  asOf?: string | null,
 ): MomentumReadout {
-  const streak = buildPrintStreak(history);
-  const average = buildFourWeekAverage(history);
+  const streak = buildPrintStreak(history, asOf);
+  const average = buildFourWeekAverage(history, asOf);
   return {
     streakLine: streak ? formatPrintStreak(streak) : null,
     averageLine: average ? formatFourWeekAverage(average) : null,
@@ -423,8 +445,9 @@ export function buildMomentumReadout(
 export function buildCityMomentumFaq(
   cityName: string,
   history: readonly SnapshotLike[] | null | undefined,
+  asOf?: string | null,
 ): { q: string; a: string } | null {
-  const { streakLine, averageLine } = buildMomentumReadout(history);
+  const { streakLine, averageLine } = buildMomentumReadout(history, asOf);
   if (!streakLine) return null;
   const a = averageLine ? `${streakLine}. ${averageLine}` : `${streakLine}.`;
   return {

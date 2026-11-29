@@ -274,3 +274,61 @@ describe("buildMomentumReadout and FAQ", () => {
     );
   });
 });
+
+describe("as-of week", () => {
+  const history = weekly([10, 11, 12, 13, 9]);
+
+  it("reads the streak and the 4-week average through that week only", () => {
+    assert.deepEqual(buildPrintStreak(history, "2026-11-23"), {
+      direction: "up",
+      length: 3,
+    });
+    assert.deepEqual(buildFourWeekAverage(history, "2026-11-23"), {
+      average: 11.5,
+      latest: 13,
+      delta: 1.5,
+    });
+    assert.equal(
+      buildMomentumReadout(history, "2026-11-23").streakLine,
+      "Up 3 straight prints",
+    );
+    assert.equal(
+      buildCityMomentumFaq("Boston", history, "2026-11-23T12:00:00.000Z")?.a,
+      "Up 3 straight prints. 4-week average $11.50; this print is $1.50 above it.",
+    );
+
+    assert.deepEqual(buildPrintStreak(history), { direction: "down", length: 1 });
+    assert.equal(buildFourWeekAverage(history)?.latest, 9);
+    assert.deepEqual(
+      buildFourWeekAverage(history, "2026-11-30"),
+      buildFourWeekAverage(history),
+    );
+    assert.deepEqual(buildFourWeekAverage(history, null), buildFourWeekAverage(history));
+
+    assert.equal(buildFourWeekAverage(history, "2026-11-16"), null);
+    assert.deepEqual(buildPrintStreak(history, "2026-11-16"), {
+      direction: "up",
+      length: 2,
+    });
+  });
+
+  it("includes a timestamped print on the cutoff week and drops the next one", () => {
+    const stamped: SnapshotLike[] = [
+      ...weekly([10, 11, 12]),
+      { week_of: "2026-11-23T00:00:00.000Z", bpi_score: 13, change_pct: null },
+      { week_of: "2026-11-30T00:00:00.000Z", bpi_score: 9, change_pct: null },
+    ];
+    assert.equal(buildFourWeekAverage(stamped, "2026-11-23")?.latest, 13);
+    assert.equal(buildPrintStreak(stamped, "2026-11-23")?.direction, "up");
+    assert.equal(buildFourWeekAverage(stamped)?.latest, 9);
+  });
+
+  it("does not invent a read when the as-of week is not a date", () => {
+    assert.equal(buildFourWeekAverage(history, "not-a-week"), null);
+    assert.equal(buildPrintStreak(history, "not-a-week"), null);
+    assert.equal(buildFourWeekAverage(history, ""), null);
+    assert.equal(buildPrintStreak(history, ""), null);
+    assert.equal(buildMomentumReadout(history, "nope").averageLine, null);
+    assert.equal(buildMomentumReadout(history, "nope").streakLine, null);
+  });
+});

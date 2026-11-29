@@ -13,6 +13,13 @@ import {
   type PurchasingPowerBrief,
   type PurchasingPowerToken,
 } from "@/lib/newsletter-purchasing-power";
+import {
+  momentumBriefTokens,
+  NEWSLETTER_MOMENTUM_HREF,
+  type MomentumBrief,
+  type MomentumToken,
+} from "@/lib/newsletter-momentum";
+import { MOMENTUM_BOARD_LINK_LABEL } from "@/lib/momentum-board";
 import Link from "next/link";
 
 const cityLinkCls =
@@ -30,6 +37,8 @@ interface NewsletterEditionProps {
   records?: { highs: CityRecordPrint[]; lows: CityRecordPrint[] } | null;
   /** Purchasing power at this edition's BPI. Omitted when the week can't be ranked. */
   purchasingPower?: PurchasingPowerBrief | null;
+  /** Gap vs the 4-week average as of this edition. Omitted below four prints. */
+  momentum?: MomentumBrief | null;
 }
 
 function tapeKey(name: string): string {
@@ -93,6 +102,7 @@ export function NewsletterEdition({
   shakeup,
   records,
   purchasingPower,
+  momentum,
 }: NewsletterEditionProps) {
   const tapeReads = sameStore
     ? sections.theTape.map((m) => sameStore[tapeKey(m.city)]).filter(Boolean)
@@ -121,6 +131,8 @@ export function NewsletterEdition({
       {shakeup && <BoardShakeupSection shakeup={shakeup} records={records} />}
 
       {purchasingPower && <PurchasingPowerSection brief={purchasingPower} />}
+
+      {momentum && <MomentumSection brief={momentum} />}
 
       {/* Market Overview */}
       <Section title="MARKET OVERVIEW" icon="📊">
@@ -325,6 +337,43 @@ function PurchasingPowerSection({ brief }: { brief: PurchasingPowerBrief }) {
         </Link>
       </p>
     </Section>
+  );
+}
+
+function MomentumSection({ brief }: { brief: MomentumBrief }) {
+  const tokens = momentumBriefTokens(brief);
+  if (tokens.length === 0) return null;
+  return (
+    <Section title="MOMENTUM" icon="📈">
+      <p className="text-sm text-gray-300 leading-relaxed">
+        <MomentumLine tokens={tokens} />
+      </p>
+      <p className="mt-3 text-[11px] font-mono text-green-500/60 leading-relaxed">
+        <Link href={NEWSLETTER_MOMENTUM_HREF} className="underline hover:text-green-400">
+          See the {MOMENTUM_BOARD_LINK_LABEL} →
+        </Link>
+      </p>
+    </Section>
+  );
+}
+
+function MomentumLine({ tokens }: { tokens: readonly MomentumToken[] }) {
+  return (
+    <>
+      {tokens.map((token, i) =>
+        token.type === "city" ? (
+          <Link
+            key={`${token.slug}-${i}`}
+            href={`/cities/${token.slug}`}
+            className={cityLinkCls}
+          >
+            {token.name}
+          </Link>
+        ) : (
+          <Fragment key={`${token.type}-${i}`}>{token.text}</Fragment>
+        ),
+      )}
+    </>
   );
 }
 

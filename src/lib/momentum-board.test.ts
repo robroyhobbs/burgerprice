@@ -72,6 +72,25 @@ function assertMatchesCityPages(
   }
 }
 
+describe("buildMomentumBoard as-of week", () => {
+  it("stops the ranking before a later print", () => {
+    const cities = [
+      city("boston", "Boston", [10, 11, 12, 13, 1]),
+      city("seattle", "Seattle", [13, 12, 11, 10, 20]),
+    ];
+    const pinned = buildMomentumBoard(cities, "2026-11-23");
+    const open = buildMomentumBoard(cities);
+    assert.equal(pinned?.[0].slug, "boston");
+    assert.equal(pinned?.[0].gap, 1.5);
+    assert.equal(pinned?.[0].streak, "Up 3 straight prints");
+    assert.equal(pinned?.at(-1)?.slug, "seattle");
+    assert.equal(pinned?.at(-1)?.gap, -1.5);
+    assert.equal(open?.[0].slug, "seattle");
+    assert.notEqual(open?.[0].gap, pinned?.[0].gap);
+    assert.equal(buildMomentumBoard(cities, "not-a-week")?.[0].gap, null);
+  });
+});
+
 describe("formatMomentumGap", () => {
   it("signs the gap the board column prints", () => {
     assert.equal(formatMomentumGap(1.81), "+$1.81");
