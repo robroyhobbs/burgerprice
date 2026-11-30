@@ -702,3 +702,198 @@ export function buildRecordWatchFaq(
   if (!a) return null;
   return { q: RECORD_WATCH_FAQ_QUESTION, a };
 }
+
+/**
+ * Tracked prints required before a city has a since-tracking-began change.
+ * One print is the open; there is nothing to rank.
+ */
+export const INCEPTION_MIN_PRINTS = 2;
+
+export interface InceptionChange {
+  first: { weekOf: string; bpi: number };
+  latest: { weekOf: string; bpi: number };
+  /** Latest minus first, in dollars, rounded to cents. */
+  delta: number;
+  /**
+   * Percent change from the first print, one decimal.
+   * A half-tenth follows Math.round (halfway rounds toward +∞).
+   */
+  changePct: number;
+}
+
+export interface InceptionCity {
+  slug: string;
+  name: string;
+  history: readonly SnapshotLike[] | null | undefined;
+}
+
+export interface InceptionStanding extends InceptionChange {
+  slug: string;
+  name: string;
+  /** 1 = biggest percent gain. */
+  rank: number;
+  total: number;
+}
+
+export interface InceptionReadout {
+  slug: string;
+  name: string;
+  first: InceptionChange["first"];
+  latest: InceptionChange["latest"];
+  delta: number;
+  changePct: number;
+  rank: number;
+  total: number;
+  leaderName: string;
+  leaderChangePct: number;
+  /** The city behind the leader, when this city is the leader and another is ranked. */
+  nextName: string | null;
+  nextChangePct: number | null;
+  /** Same sentence the city FAQ answer uses. */
+  sentence: string;
+}
+
+/**
+ * Signed dollar move, cents: "+$0.84", "-$4.46", or "$0.00".
+ */
+export function formatInceptionDelta(delta: number): string {
+  const cents = Math.round(delta * 100);
+  const abs = (Math.abs(cents) / 100).toFixed(2);
+  if (cents > 0) return `+$${abs}`;
+  if (cents < 0) return `-$${abs}`;
+  return "$0.00";
+}
+
+/**
+ * Signed percent, one decimal: "+5.8%", "-30.0%", or "0.0%".
+ */
+export function formatInceptionPercent(changePct: number): string {
+  const tenths = Math.round(changePct * 10);
+  const abs = (Math.abs(tenths) / 10).toFixed(1);
+  if (tenths > 0) return `+${abs}%`;
+  if (tenths < 0) return `-${abs}%`;
+  return "0.0%";
+}
+
+/**
+ * Change from a city's own earliest tracked print to its latest.
+ * Dollars are the cent-rounded prints, so the move matches the prices
+ * the sentence shows. Null below two valid prints.
+ */
+export function buildInceptionChange(
+  history: readonly SnapshotLike[] | null | undefined,
+): InceptionChange | null {
+  const prints = selectTrackedPrints(history);
+  if (prints.length < INCEPTION_MIN_PRINTS) return null;
+
+  const first = prints[0];
+  const latest = prints[prints.length - 1];
+  const firstCents = Math.round(first.bpi_score * 100);
+  const latestCents = Math.round(latest.bpi_score * 100);
+  if (firstCents <= 0) return null;
+
+  const deltaCents = latestCents - firstCents;
+  return {
+    first: { weekOf: weekKey(first.week_of), bpi: firstCents / 100 },
+    latest: { weekOf: weekKey(latest.week_of), bpi: latestCents / 100 },
+    delta: deltaCents / 100,
+    changePct: Math.round((deltaCents / firstCents) * 1000) / 10,
+  };
+}
+
+/**
+ * Rank cities by percent change since each city's own first print.
+ * Biggest gain is #1. A city with fewer than two tracked prints is left
+ * out of the board and the total. Ties on the rounded percent break by
+ * city name, then slug, so ranks stay unique. First slug wins.
+ */
+export function rankInceptionChanges(
+  cities: readonly InceptionCity[],
+): InceptionStanding[] {
+  const pending: Omit<InceptionStanding, "rank" | "total">[] = [];
+  const seen = new Set<string>();
+
+  for (const city of cities) {
+    if (!city.slug || seen.has(city.slug)) continue;
+    seen.add(city.slug);
+    const change = buildInceptionChange(city.history);
+    if (!change) continue;
+    pending.push({ slug: city.slug, name: city.name, ...change });
+  }
+
+  pending.sort((a, b) => {
+    const byPct = Math.round(b.changePct * 10) - Math.round(a.changePct * 10);
+    if (byPct !== 0) return byPct;
+    const byName = a.name.localeCompare(b.name);
+    if (byName !== 0) return byName;
+    return a.slug.localeCompare(b.slug);
+  });
+
+  return pending.map((row, index) => ({
+    ...row,
+    rank: index + 1,
+    total: pending.length,
+  }));
+}
+
+/**
+ * One city's place on the since-tracking-began board.
+ * Null when that city has fewer than two tracked prints.
+ * The sentence is the line the city block and the FAQ both print.
+ */
+export function buildInceptionReadout(
+  cities: readonly InceptionCity[],
+  slug: string,
+): InceptionReadout | null {
+  const ranked = rankInceptionChanges(cities);
+  const index = ranked.findIndex((row) => row.slug === slug);
+  if (index === -1) return null;
+
+  const self = ranked[index];
+  const leader = ranked[0];
+  const next = index === 0 ? (ranked[1] ?? null) : null;
+  return {
+    slug: self.slug,
+    name: self.name,
+    first: self.first,
+    latest: self.latest,
+    delta: self.delta,
+    changePct: self.changePct,
+    rank: self.rank,
+    total: self.total,
+    leaderName: leader.name,
+    leaderChangePct: leader.changePct,
+    nextName: next?.name ?? null,
+    nextChangePct: next?.changePct ?? null,
+    sentence: formatInceptionSentence(self, leader, next),
+  };
+}
+
+export function buildCityInceptionFaq(
+  cities: readonly InceptionCity[],
+  slug: string,
+): { q: string; a: string } | null {
+  const readout = buildInceptionReadout(cities, slug);
+  if (!readout) return null;
+  return {
+    q: `How much has ${readout.name}'s Burger Price Index changed since tracking began?`,
+    a: readout.sentence,
+  };
+}
+
+function formatInceptionSentence(
+  self: InceptionStanding,
+  leader: InceptionStanding,
+  next: InceptionStanding | null,
+): string {
+  const week = formatTapeWeekWithYear(weekKey(self.first.weekOf));
+  const move =
+    `${self.name}: $${self.first.bpi.toFixed(2)} → $${self.latest.bpi.toFixed(2)} ` +
+    `since the week of ${week} (${formatInceptionDelta(self.delta)}, ${formatInceptionPercent(self.changePct)}).`;
+  const place = `#${self.rank} of ${self.total} since tracking began`;
+  if (self.rank === 1) {
+    if (!next) return `${move} ${place}.`;
+    return `${move} ${place}; ${next.name} is next at ${formatInceptionPercent(next.changePct)}.`;
+  }
+  return `${move} ${place}; ${leader.name} leads at ${formatInceptionPercent(leader.changePct)}.`;
+}

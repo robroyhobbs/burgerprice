@@ -18,6 +18,10 @@ import {
   buildPurchasingPowerRank,
   type PowerCity,
 } from "@/lib/purchasing-power-rank";
+import {
+  buildInceptionReadout,
+  type InceptionCity,
+} from "@/lib/city-readout";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +124,11 @@ export default async function CityPage({ params }: CityPageProps) {
     purchasingPowerCities,
     cityData.city.slug,
   );
+  const inceptionCities = inceptionBoard(allCities, cityData);
+  const inceptionReadout = buildInceptionReadout(
+    inceptionCities,
+    cityData.city.slug,
+  );
   const faqItems = buildCityFaqItems({
     name: cityData.city.name,
     state: cityData.city.state,
@@ -138,6 +147,7 @@ export default async function CityPage({ params }: CityPageProps) {
     peerCities,
     history: cityData.history,
     purchasingPowerCities,
+    inceptionCities,
   });
   const faqJsonLd = buildFaqPageJsonLd(faqItems);
 
@@ -168,6 +178,7 @@ export default async function CityPage({ params }: CityPageProps) {
           rankLadder={rankLadder}
           rankHistoryLine={rankHistoryLine}
           purchasingPowerRankLine={purchasingPowerRank?.rankLine ?? null}
+          inceptionReadout={inceptionReadout}
         />
 
         {/* FAQ — mirrors FAQPage JSON-LD */}
@@ -233,6 +244,26 @@ export default async function CityPage({ params }: CityPageProps) {
   );
 }
 
+
+function inceptionBoard(
+  cities: Awaited<ReturnType<typeof getAllCities>>,
+  cityData: Awaited<ReturnType<typeof getAllCities>>[number],
+): InceptionCity[] {
+  const board: InceptionCity[] = cities.map((c) => ({
+    slug: c.city.slug,
+    name: c.city.name,
+    history: c.history,
+  }));
+  const subject: InceptionCity = {
+    slug: cityData.city.slug,
+    name: cityData.city.name,
+    history: cityData.history,
+  };
+  const index = board.findIndex((c) => c.slug === subject.slug);
+  if (index === -1) board.push(subject);
+  else board[index] = subject;
+  return board;
+}
 
 function purchasingPowerBoard(
   cities: Awaited<ReturnType<typeof getAllCities>>,
