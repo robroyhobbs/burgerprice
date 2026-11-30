@@ -15,8 +15,12 @@ import {
   buildTapeStory,
   buildTradingRange,
   buildTradingRangeStory,
+  formatInceptionDelta,
+  formatInceptionPercent,
   formatTapeWeek,
+  formatTapeWeekWithYear,
   sliceRecentTape,
+  type InceptionReadout,
 } from "@/lib/city-readout";
 import { TrendArrow } from "./ui/trend-arrow";
 import { CandlestickChart } from "./candlestick-chart";
@@ -47,6 +51,14 @@ interface CityProfileProps {
   rankHistoryLine?: string | null;
   /** Null when this city has no minimum-wage row. */
   purchasingPowerRankLine?: string | null;
+  /** Null when this city has fewer than two tracked prints. */
+  inceptionReadout?: InceptionReadout | null;
+}
+
+function inceptionTone(delta: number): string {
+  if (delta > 0) return "text-negative dark:text-red-400";
+  if (delta < 0) return "text-lettuce dark:text-lettuce-light";
+  return "text-gray-500";
 }
 
 function findWebsite(name: string, prices: RawPrice[]): string | null {
@@ -64,6 +76,7 @@ export function CityProfile({
   rankLadder = null,
   rankHistoryLine = null,
   purchasingPowerRankLine = null,
+  inceptionReadout = null,
 }: CityProfileProps) {
   const { city, currentSnapshot, spotlight } = data;
   const bpi = currentSnapshot?.bpi_score ?? null;
@@ -370,6 +383,57 @@ export function CityProfile({
                   {momentum.averageLine}
                 </p>
               )}
+            </div>
+          )}
+          {inceptionReadout && (
+            <div
+              id="since-tracking-began"
+              className="mt-5 pt-4 border-t border-gray-100 dark:border-grill-lighter scroll-mt-24"
+            >
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-gray-500 dark:text-gray-400">
+                  Since Tracking Began
+                </span>
+                <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">
+                  #{inceptionReadout.rank} of {inceptionReadout.total}
+                </span>
+              </div>
+              <div className="flex items-end justify-between gap-3 text-xs">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-gray-400">
+                    First &middot; {formatTapeWeekWithYear(inceptionReadout.first.weekOf)}
+                  </div>
+                  <div className="bpi-number text-base font-bold text-gray-900 dark:text-white">
+                    ${inceptionReadout.first.bpi.toFixed(2)}
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="text-[10px] uppercase tracking-wider text-gray-400">
+                    Change
+                  </div>
+                  <div
+                    className={`bpi-number text-base font-bold ${inceptionTone(inceptionReadout.delta)}`}
+                  >
+                    {formatInceptionDelta(inceptionReadout.delta)}
+                  </div>
+                  <div
+                    className={`bpi-number text-xs font-semibold ${inceptionTone(inceptionReadout.delta)}`}
+                  >
+                    {formatInceptionPercent(inceptionReadout.changePct)}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] uppercase tracking-wider text-gray-400">
+                    Latest &middot; {formatTapeWeekWithYear(inceptionReadout.latest.weekOf)}
+                  </div>
+                  <div className="bpi-number text-base font-bold text-ketchup dark:text-mustard">
+                    ${inceptionReadout.latest.bpi.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-sm md:text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed">
+                {inceptionReadout.sentence}
+              </p>
             </div>
           )}
         </div>

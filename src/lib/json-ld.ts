@@ -1,7 +1,9 @@
 import type { CityDashboardData } from "./types";
 import {
+  buildCityInceptionFaq,
   buildCityMomentumFaq,
   buildCityRecordFaqAnswer,
+  type InceptionCity,
   type SnapshotLike,
 } from "./city-readout";
 import {
@@ -194,6 +196,11 @@ export interface CityFaqContext {
    * Omit the field to skip that FAQ entry.
    */
   purchasingPowerCities?: readonly PowerCity[] | null;
+  /**
+   * Every tracked city's tape, used to rank change since each city's
+   * first print. Omit the field to skip that FAQ entry.
+   */
+  inceptionCities?: readonly InceptionCity[] | null;
 }
 
 /**
@@ -263,6 +270,11 @@ export function buildCityFaqItems(ctx: CityFaqContext): FaqItem[] {
 
   const momentumFaq = buildCityMomentumFaq(ctx.name, ctx.history);
   if (momentumFaq) items.push(momentumFaq);
+
+  const inceptionFaq = ctx.inceptionCities
+    ? buildCityInceptionFaq(ctx.inceptionCities, ctx.slug)
+    : null;
+  if (inceptionFaq) items.push(inceptionFaq);
 
   const powerFaq = ctx.purchasingPowerCities
     ? buildPurchasingPowerFaq(ctx.purchasingPowerCities, ctx.slug)
