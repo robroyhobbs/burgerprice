@@ -520,7 +520,9 @@ export function buildWebSiteJsonLd(): Record<string, unknown> {
   };
 }
 
-export function buildFaqPageJsonLd(items: FaqItem[]): Record<string, unknown> {
+export function buildFaqPageJsonLd(
+  items: readonly FaqItem[],
+): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",

@@ -2,7 +2,11 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
-import { buildBreadcrumbJsonLd, getSiteBaseUrl } from "@/lib/json-ld";
+import {
+  buildBreadcrumbJsonLd,
+  buildFaqPageJsonLd,
+  getSiteBaseUrl,
+} from "@/lib/json-ld";
 import { Header } from "@/components/header";
 import { PrintDelayNotice } from "@/components/print-delay-notice";
 import { Footer } from "@/components/footer";
@@ -42,6 +46,11 @@ import {
   buildMomentumBoard,
   buildMomentumBoardFaq,
 } from "@/lib/momentum-board";
+import { SinceTrackingBoard } from "@/components/since-tracking-board";
+import {
+  buildSinceTrackingBoard,
+  buildSinceTrackingBoardFaq,
+} from "@/lib/since-tracking-board";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;
@@ -183,18 +192,7 @@ function buildJsonLd(
       })),
   };
 
-  const faqPage = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqItems.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: item.a,
-      },
-    })),
-  };
+  const faqPage = buildFaqPageJsonLd(faqItems);
 
   const webpage: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -278,17 +276,18 @@ export default async function RankingsPage() {
     weekOf: c.currentSnapshot?.week_of ?? null,
   }));
   const powerBoard = buildPurchasingPowerBoard(powerCities, { weekOf });
-  const momentumBoard = buildMomentumBoard(
-    cities.map((c) => ({
-      slug: c.city.slug,
-      name: c.city.name,
-      state: c.city.state,
-      history: c.history,
-    })),
-  );
+  const tapeCities = cities.map((c) => ({
+    slug: c.city.slug,
+    name: c.city.name,
+    state: c.city.state,
+    history: c.history,
+  }));
+  const momentumBoard = buildMomentumBoard(tapeCities);
+  const sinceTrackingBoard = buildSinceTrackingBoard(tapeCities);
   const faqItems = rankingsFaqItems([
     buildPurchasingPowerBoardFaq(powerBoard),
     buildMomentumBoardFaq(momentumBoard),
+    buildSinceTrackingBoardFaq(sinceTrackingBoard),
   ]);
 
   const jsonLd = buildJsonLd(ranked, weekOf, faqItems);
@@ -497,6 +496,8 @@ export default async function RankingsPage() {
         <PurchasingPowerBoard rows={powerBoard} />
 
         <MomentumBoard rows={momentumBoard} />
+
+        <SinceTrackingBoard rows={sinceTrackingBoard} />
 
         {/* FAQ */}
         <section className="max-w-7xl mx-auto px-6 py-10">
