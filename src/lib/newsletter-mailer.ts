@@ -2,7 +2,7 @@ import { getPool } from "./db";
 import { getLatestNewsletter } from "./newsletter-data";
 import { getAllCities } from "./data";
 import { buildWeekSameStoreReads } from "./same-store";
-import { canSend, newsletterConfig, sendEmail } from "./email/provider";
+import { canSend, MISSING_POSTAL_REASON, newsletterConfig, sendEmail } from "./email/provider";
 import { renderConfirmEmail, renderIssueEmail } from "./email/templates";
 import {
   claimConfirmSend,
@@ -45,8 +45,10 @@ function listHeaders(sub: MailableSubscriber): Record<string, string> {
 /** Send (or skip) the double opt-in email for one pending subscriber. */
 export async function sendConfirmation(
   sub: MailableSubscriber,
-): Promise<"sent" | "skipped" | "disabled" | "failed"> {
+): Promise<"sent" | "skipped" | "disabled" | "failed" | "blocked"> {
   if (!canSend()) return "disabled";
+  // Same gate as the Monday issue: no postal address, no commercial mail.
+  if (!newsletterConfig().postalAddress) return "blocked";
   if (!sub.confirm_token || isReservedTestAddress(sub.email)) return "skipped";
   if (!(await claimConfirmSend(sub.id))) return "skipped";
   const c = newsletterConfig();
@@ -72,6 +74,15 @@ export async function sendConfirmation(
 /** Mail confirm links to pending signups that never got one (e.g. signed up while sending was off). */
 export async function runConfirmBacklog(opts: { dryRun: boolean }) {
   const c = newsletterConfig();
+  // Refuse before touching the subscriber table when a live send would be illegal.
+  if (!opts.dryRun && canSend() && !c.postalAddress) {
+    return {
+      job: "confirm",
+      status: "blocked",
+      reason: MISSING_POSTAL_REASON,
+      enabled: true,
+    };
+  }
   const pending = (await listPendingNeedingConfirm(c.maxPerRun)).filter(
     (s) => !isReservedTestAddress(s.email),
   );
@@ -82,6 +93,16 @@ export async function runConfirmBacklog(opts: { dryRun: boolean }) {
   let failed = 0;
   for (const sub of pending) {
     const r = await sendConfirmation(sub);
+    if (r === "blocked") {
+      return {
+        job: "confirm",
+        status: "blocked",
+        reason: MISSING_POSTAL_REASON,
+        enabled: true,
+        sent,
+        failed,
+      };
+    }
     if (r === "sent") sent++;
     if (r === "failed") failed++;
     await sleep(SEND_GAP_MS);
@@ -128,7 +149,7 @@ export async function runWeeklySend(opts: { dryRun: boolean }) {
   }
   if (!c.postalAddress) {
     // CAN-SPAM: commercial email must carry a valid physical postal address.
-    return { ...base, status: "blocked", reason: "NEWSLETTER_POSTAL_ADDRESS not set" };
+    return { ...base, status: "blocked", reason: MISSING_POSTAL_REASON };
   }
 
   // One sender at a time across instances.

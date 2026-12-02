@@ -6,6 +6,8 @@ name: Newsletter send
 # and runs past the per-run cap resume where the last one stopped.
 # Nothing is mailed unless the service has NEWSLETTER_SEND_ENABLED=true and RESEND_API_KEY;
 # otherwise the endpoint returns a dry-run count.
+# A manual run with test_to mails only that address (issue + sample confirm), even while
+# the send switch is off. It does not touch the subscriber list.
 on:
   schedule:
     - cron: "17 16 * * 1" # Monday 16:17 UTC (09:17 PT during PDT)
@@ -21,6 +23,11 @@ on:
         description: "Only report what would be sent"
         type: boolean
         default: true
+      test_to:
+        description: "Send the latest issue and a sample confirm to this one address. Sends for real even if dry_run is checked and the send switch is off. Ignores job."
+        type: string
+        required: false
+        default: ""
 
 concurrency:
   group: newsletter-send
@@ -52,6 +59,7 @@ jobs:
           GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
           JOB: ${{ github.event.inputs.job || 'all' }}
           DRY: ${{ github.event.inputs.dry_run == 'true' && '1' || '0' }}
+          TEST_TO: ${{ github.event.inputs.test_to }}
         run: |
           set -euo pipefail
           # Prefer a GitHub Actions secret; fall back to Secret Manager (needs secretAccessor on the deploy SA).
@@ -60,18 +68,31 @@ jobs:
             SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}" 2>/dev/null || true)"
           fi
           if [ -z "${SECRET}" ]; then
-            echo "::warning::CRON_SECRET unavailable (no repo secret, no Secret Manager access); skipping."
-            exit 0
+            echo "::error::CRON_SECRET unavailable (no repo secret, no Secret Manager access). Refusing to skip."
+            {
+              echo "### Newsletter send failed"
+              echo "CRON_SECRET unavailable. The job did not call the send endpoint."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           echo "::add-mask::${SECRET}"
           URL="${BASE}/api/cron/newsletter?job=${JOB}&dry_run=${DRY}"
+          if [ -n "${TEST_TO}" ]; then
+            ENC="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["TEST_TO"], safe=""))')"
+            URL="${URL}&test_to=${ENC}"
+          fi
           echo "POST ${URL}"
           HTTP="$(curl -sS -o /tmp/nl.json -w '%{http_code}' --max-time 900 -X POST \
             -H "X-Cron-Secret: ${SECRET}" "${URL}")"
           echo "HTTP ${HTTP}"
           cat /tmp/nl.json; echo
+          if [ -n "${TEST_TO}" ]; then
+            SUMMARY="### Newsletter test send"
+          else
+            SUMMARY="### Newsletter ${JOB} (dry_run=${DRY})"
+          fi
           {
-            echo "### Newsletter ${JOB} (dry_run=${DRY})"
+            echo "${SUMMARY}"
             echo '```json'; cat /tmp/nl.json; echo; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           [ "${HTTP}" = "200" ]

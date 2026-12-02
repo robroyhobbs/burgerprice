@@ -65,7 +65,7 @@ export function NewsletterForm({ source = "home" }: { source?: string } = {}) {
             <div className="bg-white/15 backdrop-blur rounded-2xl p-8 max-w-sm mx-auto border border-white/10">
               <span className="text-3xl block mb-2">🎉</span>
               <p className="text-white font-semibold text-base">{message}</p>
-              <p className="text-white/60 text-sm mt-2">One click to confirm, then the print lands Mondays.</p>
+              <p className="text-white/60 text-sm mt-2">Confirm from your inbox, then the print lands Mondays.</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4 max-w-lg mx-auto">
