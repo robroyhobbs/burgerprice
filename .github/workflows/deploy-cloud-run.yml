@@ -71,12 +71,16 @@ jobs:
           SEND_ENABLED: ${{ vars.NEWSLETTER_SEND_ENABLED }}
           RESEND_ON: ${{ vars.RESEND_SECRET_ENABLED }}
           POSTAL: ${{ vars.NEWSLETTER_POSTAL_ADDRESS }}
+          FROM: ${{ vars.NEWSLETTER_FROM }}
+          REPLY_TO: ${{ vars.NEWSLETTER_REPLY_TO }}
         run: |
           set -euo pipefail
           # Sending stays OFF unless the repo variable NEWSLETTER_SEND_ENABLED is exactly "true".
           if [ "${SEND_ENABLED:-}" = "true" ]; then echo "send_enabled=true" >> "$GITHUB_OUTPUT"; else echo "send_enabled=false" >> "$GITHUB_OUTPUT"; fi
-          # deploy-cloudrun splits env_vars on commas; escape them in the postal address.
+          # deploy-cloudrun splits env_vars on commas; escape them.
           echo "postal=${POSTAL//,/\\,}" >> "$GITHUB_OUTPUT"
+          echo "from=${FROM//,/\\,}" >> "$GITHUB_OUTPUT"
+          echo "reply_to=${REPLY_TO//,/\\,}" >> "$GITHUB_OUTPUT"
           # Only mount RESEND_API_KEY once the Secret Manager secret exists (else the deploy fails).
           {
             echo "secrets<<EOF_SECRETS"
@@ -106,6 +110,8 @@ jobs:
             GEMINI_MODEL=gemini-3.7-flash
             NEWSLETTER_SEND_ENABLED=${{ steps.nl.outputs.send_enabled }}
             NEWSLETTER_POSTAL_ADDRESS=${{ steps.nl.outputs.postal }}
+            NEWSLETTER_FROM=${{ steps.nl.outputs.from }}
+            NEWSLETTER_REPLY_TO=${{ steps.nl.outputs.reply_to }}
           secrets: |-
             ${{ steps.nl.outputs.secrets }}
           flags: >-

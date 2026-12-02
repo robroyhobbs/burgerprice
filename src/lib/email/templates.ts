@@ -120,7 +120,7 @@ function tapeRow(m: NewsletterTapeMover, read: TapeSameStoreRead | undefined): s
 
 function footerHtml(unsubscribeUrl: string, postalAddress: string, why: string): string {
   return `${esc(why)}<br>
-<a href="${esc(unsubscribeUrl)}" style="color:${C.muted}">Unsubscribe</a> in one click. No hard feelings, prices will still go up without you.<br>
+<a href="${esc(unsubscribeUrl)}" style="color:${C.muted}">Unsubscribe anytime</a>. No hard feelings, prices will still go up without you.<br>
 Burger Price Index · burgerprice.com${postalAddress ? ` · ${esc(postalAddress)}` : ""}`;
 }
 
@@ -235,7 +235,7 @@ export function renderConfirmEmail(opts: {
 }): RenderedEmail {
   const subject = "Confirm your seat on the BPI tape";
   const body = [
-    `<h1 style="margin:0 0 14px;font:800 22px/1.3 ${SANS};color:${C.ink}">One click and you're in.</h1>`,
+    `<h1 style="margin:0 0 14px;font:800 22px/1.3 ${SANS};color:${C.ink}">Confirm and you're on the tape.</h1>`,
     paras(
       "Somebody (hopefully you) asked for the weekly Burger Price Index: what a burger costs across US cities, the week's biggest movers, and the Burger of the Week, every Monday.",
     ),
@@ -243,12 +243,14 @@ export function renderConfirmEmail(opts: {
     paras("Didn't ask for this? Ignore it and you won't hear from us again."),
   ].join("");
   const text = [
-    "One click and you're in.",
+    "Confirm and you're on the tape.",
     "",
     "Confirm your subscription to the weekly Burger Price Index:",
     opts.confirmUrl,
     "",
-    "Didn't ask for this? Ignore it and you won't hear from us again.",
+    "Didn't ask for this? Ignore this email and you won't hear from us again.",
+    `Unsubscribe: ${opts.unsubscribeUrl}`,
+    `Burger Price Index · burgerprice.com${opts.postalAddress ? ` · ${opts.postalAddress}` : ""}`,
   ].join("\n");
   const html = shell({
     preheader: "Confirm your subscription to the weekly Burger Price Index.",
