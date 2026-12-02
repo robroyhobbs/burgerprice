@@ -1,4 +1,4 @@
-import { getAllWages } from "./wages";
+import { getMinimumWage } from "./wages";
 
 /**
  * Wage fields the purchasing-power math reads.
@@ -114,10 +114,10 @@ export function compareByBurgersPerHour(
 export function buildPurchasingPowerRank(
   cities: readonly PowerCity[],
   slug: string,
-  wages: WageTable = getAllWages(),
+  wages?: WageTable,
 ): PurchasingPowerRank | null {
   const subject = cities.find((city) => city.slug === slug);
-  const subjectWage = wages[slug];
+  const subjectWage = resolveWage(slug, weekKey(subject?.weekOf), wages);
   if (!subject || !subjectWage || subject.bpi == null) return null;
   if (burgersPerHour(subjectWage.min_wage, subject.bpi) == null) return null;
 
@@ -177,11 +177,7 @@ export function buildPurchasingPowerBoard(
   cities: readonly PowerCity[],
   query: PurchasingPowerBoardQuery = {},
 ): PurchasingPowerBoardRow[] | null {
-  const rows = collectRankedRows(
-    cities,
-    query.wages ?? getAllWages(),
-    weekKey(query.weekOf),
-  );
+  const rows = collectRankedRows(cities, query.wages, weekKey(query.weekOf));
   if (rows.length < MIN_BOARD_ROWS) return null;
   return rows.map((row, index) => ({
     rank: index + 1,
@@ -231,9 +227,24 @@ interface RankedRow extends PurchasingPowerSortable {
  * Cities that can be ranked on `week` (or on any week, when `week` is null).
  * First slug wins. Sort is the shared purchasing-power order.
  */
+/**
+ * Explicit `wages` wins (tests and overrides). Otherwise the roster schedule
+ * supplies the rate in force for that city's week.
+ */
+function resolveWage(
+  slug: string,
+  week: string | null,
+  wages: WageTable | undefined,
+): WageRate | null {
+  if (wages) return wages[slug] ?? null;
+  const entry = getMinimumWage(slug, week);
+  if (!entry) return null;
+  return { min_wage: entry.min_wage, source: entry.source };
+}
+
 function collectRankedRows(
   cities: readonly PowerCity[],
-  wages: WageTable,
+  wages: WageTable | undefined,
   week: string | null,
 ): RankedRow[] {
   const rows: RankedRow[] = [];
@@ -243,7 +254,7 @@ function collectRankedRows(
     if (seen.has(city.slug)) continue;
     seen.add(city.slug);
     if (week && weekKey(city.weekOf) !== week) continue;
-    const wage = wages[city.slug];
+    const wage = resolveWage(city.slug, week ?? weekKey(city.weekOf), wages);
     if (!wage || city.bpi == null) continue;
     const rate = burgersPerHour(wage.min_wage, city.bpi);
     if (rate == null) continue;
