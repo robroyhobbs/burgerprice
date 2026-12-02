@@ -1,10 +1,15 @@
 import Link from "next/link";
 import {
   getDashboardData,
+  getFoundingNationalBpiHistory,
   getNationalBpiHistory,
   getSpreadData,
   getPurchasingPower,
 } from "@/lib/data";
+import {
+  likeForLikeNationalChange,
+  nationalChartSeries,
+} from "@/lib/national";
 import { Header } from "@/components/header";
 import { NationalBpi } from "@/components/national-bpi";
 import { BpiExplainer } from "@/components/bpi-explainer";
@@ -128,6 +133,16 @@ export default async function Home({ searchParams }: HomeProps) {
     getPurchasingPower(),
   ]);
   const nationalHistory = getNationalBpiHistory(data.cities);
+  const nationalSeries = data.cities.map((city) => ({
+    slug: city.city.slug,
+    history: city.history,
+  }));
+  const foundingHistory = getFoundingNationalBpiHistory(data.cities);
+  const chartHistory = nationalChartSeries(
+    nationalHistory,
+    foundingHistory,
+    nationalSeries,
+  );
   const spread = getSpreadData(data.cities);
 
   // Cheapest / priciest cities by current BPI (for national share caption)
@@ -146,16 +161,7 @@ export default async function Home({ searchParams }: HomeProps) {
     nationalHistory.length > 0
       ? nationalHistory[nationalHistory.length - 1]
       : null;
-  const nationalPrevious =
-    nationalHistory.length >= 2
-      ? nationalHistory[nationalHistory.length - 2]
-      : null;
-  const nationalChangePct =
-    nationalCurrent && nationalPrevious && nationalPrevious.avg_bpi > 0
-      ? ((nationalCurrent.avg_bpi - nationalPrevious.avg_bpi) /
-          nationalPrevious.avg_bpi) *
-        100
-      : null;
+  const nationalChangePct = likeForLikeNationalChange(nationalSeries);
   const nationalRankLine = nationalCurrent
     ? newsletterRankShareClause(
         buildBoardShakeupForWeek(
@@ -258,6 +264,8 @@ export default async function Home({ searchParams }: HomeProps) {
         <PrintDelayNotice weekOf={data.weekOf} />
         <NationalBpi
           history={nationalHistory}
+          changePct={nationalChangePct}
+          chartHistory={chartHistory}
           cheapestCity={cheapestCity}
           mostExpensiveCity={mostExpensiveCity}
           rankLine={nationalRankLine}

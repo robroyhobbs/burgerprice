@@ -13,6 +13,12 @@ import { resolveLlmProvider } from "@/lib/llm";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { recordCollectRun } from "@/lib/collect-runs";
 import { burgersPerHour } from "@/lib/purchasing-power-rank";
+import {
+  COLLECT_BUDGET_ERROR,
+  nextCollectAction,
+  orderCollectCities,
+} from "@/lib/collect-budget";
+import { likeForLikeNationalChange } from "@/lib/national";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -48,6 +54,65 @@ export async function GET(request: NextRequest) {
     }
 
     const weekOf = getMonday(new Date()).toISOString().split("T")[0];
+
+    const dry = request.nextUrl.searchParams.get("dry");
+    if (dry === "1" || dry === "true") {
+      const slug = request.nextUrl.searchParams.get("slug")?.trim() ?? "";
+      if (!slug) {
+        return NextResponse.json(
+          { error: "dry=1 requires slug" },
+          { status: 400 },
+        );
+      }
+      const city = cities.find((row) => row.slug === slug);
+      if (!city) {
+        return NextResponse.json(
+          { error: `No city with slug ${slug}` },
+          { status: 404 },
+        );
+      }
+      const prices = await researchBurgerPrices(city.name, city.state);
+      if (prices.length === 0) {
+        return NextResponse.json(
+          {
+            dry_run: true,
+            wrote: false,
+            slug,
+            week_of: weekOf,
+            error: "LLM returned no usable prices",
+          },
+          { status: 502 },
+        );
+      }
+      const bpiScore = calculateBpi(prices);
+      const extremes = findExtremes(prices);
+      const prevBpi = await store.getPrevBpi(city.id, weekOf);
+      const changePct = calculateChange(bpiScore, prevBpi);
+      return NextResponse.json({
+        dry_run: true,
+        wrote: false,
+        slug,
+        city: city.name,
+        state: city.state,
+        week_of: weekOf,
+        snapshot: {
+          bpi_score: bpiScore,
+          change_pct: changePct,
+          cheapest_price: extremes.cheapest.price,
+          cheapest_restaurant: extremes.cheapest.restaurant,
+          most_expensive_price: extremes.mostExpensive.price,
+          most_expensive_restaurant: extremes.mostExpensive.restaurant,
+          avg_price:
+            Math.round(
+              (prices.reduce((sum, price) => sum + price.price, 0) / prices.length) *
+                100,
+            ) / 100,
+          sample_size: prices.length,
+          raw_prices: prices,
+        },
+      });
+    }
+
     const results: Record<string, number> = {};
     const errors: Record<string, string> = {};
     const collectedCities: Array<{
@@ -61,10 +126,31 @@ export async function GET(request: NextRequest) {
       mostExpensive: { restaurant: string; price: number };
     }> = [];
 
+    const presence = new Map<string, boolean>();
     for (const city of cities) {
+      presence.set(city.id, await store.hasSnapshot(city.id, weekOf));
+    }
+    const ordered = orderCollectCities(
+      cities,
+      (city) => presence.get(city.id) === true,
+    );
+    let budgetStopped = false;
+
+    for (const city of ordered) {
       try {
-        if (await store.hasSnapshot(city.id, weekOf)) {
+        const action = nextCollectAction(
+          presence.get(city.id) === true,
+          Date.now() - startedAt,
+          budgetStopped,
+        );
+        if (action === "existing") {
           results[city.slug] = -1; // Already exists
+          continue;
+        }
+        if (action === "failed") {
+          budgetStopped = true;
+          results[city.slug] = -2;
+          errors[city.slug] = COLLECT_BUDGET_ERROR;
           continue;
         }
 
@@ -198,6 +284,36 @@ export async function GET(request: NextRequest) {
     }
 
     let newsletterStatus = "skipped";
+    let nationalChangePct: number | null = null;
+    try {
+      const priorWeek = await store.latestPriorWeek(weekOf);
+      if (priorWeek) {
+        const [currentScores, priorScores] = await Promise.all([
+          store.listWeekScores(weekOf),
+          store.listWeekScores(priorWeek),
+        ]);
+        const bySlug = new Map<string, { week_of: string; bpi_score: number }[]>();
+        for (const row of priorScores) {
+          const history = bySlug.get(row.slug) ?? [];
+          history.push({ week_of: priorWeek, bpi_score: row.bpi });
+          bySlug.set(row.slug, history);
+        }
+        for (const row of currentScores) {
+          const history = bySlug.get(row.slug) ?? [];
+          history.push({ week_of: weekOf, bpi_score: row.bpi });
+          bySlug.set(row.slug, history);
+        }
+        nationalChangePct = likeForLikeNationalChange(
+          Array.from(bySlug.entries()).map(([slug, history]) => ({
+            slug,
+            history,
+          })),
+        );
+      }
+    } catch (err) {
+      console.error("like-for-like national change skipped:", err);
+    }
+
     if (collectedCities.length >= 2) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -209,6 +325,7 @@ export async function GET(request: NextRequest) {
           const newsletter = await generateNewsletter({
             cities: collectedCities,
             weekOf,
+            nationalChangePct,
           });
 
           await store.insertNewsletter({

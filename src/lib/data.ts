@@ -26,6 +26,11 @@ import {
   INDUSTRY_NEWS,
 } from "./seed-data";
 import { resolveDataMode, isDatabaseRequired } from "./mode";
+import {
+  averageNationalWeeks,
+  foundingNationalWeeks,
+  type NationalSeriesCity,
+} from "./national";
 
 function seedCity(id: string, slug: string): City {
   const roster = cityBySlug(slug);
@@ -691,30 +696,34 @@ async function getSupabaseDashboardData(): Promise<DashboardData> {
   };
 }
 
+function asNationalSeries(cities: CityDashboardData[]): NationalSeriesCity[] {
+  return cities.map((city) => ({
+    slug: city.city.slug,
+    history: city.history,
+  }));
+}
+
 /**
- * Compute national BPI history: average BPI across all cities per week.
+ * National LEVEL: average BPI of every city that printed that week.
+ * Week-over-week change is likeForLikeNationalChange, not the gap between
+ * these averages, once the board size changes. Long-run comparisons use
+ * getFoundingNationalBpiHistory. See national.ts.
  */
 export function getNationalBpiHistory(
   cities: CityDashboardData[],
 ): NationalBpiPoint[] {
-  const weekMap = new Map<string, { total: number; count: number }>();
+  return averageNationalWeeks(asNationalSeries(cities));
+}
 
-  for (const city of cities) {
-    for (const snap of city.history) {
-      const entry = weekMap.get(snap.week_of) ?? { total: 0, count: 0 };
-      entry.total += snap.bpi_score;
-      entry.count += 1;
-      weekMap.set(snap.week_of, entry);
-    }
-  }
-
-  return Array.from(weekMap.entries())
-    .map(([week_of, { total, count }]) => ({
-      week_of,
-      avg_bpi: Math.round((total / count) * 100) / 100,
-      city_count: count,
-    }))
-    .sort((a, b) => a.week_of.localeCompare(b.week_of));
+/**
+ * Founding 10 average per week. Same cents rounding as the level.
+ * Used for since-tracking-began, the Dec 22 one-year recap, and the
+ * history chart when the all-cities series spans more than one board size.
+ */
+export function getFoundingNationalBpiHistory(
+  cities: CityDashboardData[],
+): NationalBpiPoint[] {
+  return foundingNationalWeeks(asNationalSeries(cities));
 }
 
 /**

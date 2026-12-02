@@ -17,6 +17,7 @@ const { buildFaqPageJsonLd } = await import("./json-ld.ts");
 const {
   buildSinceTrackingBoard,
   buildSinceTrackingBoardFaq,
+  buildSinceTrackingJoined,
   SINCE_TRACKING_HREF,
   SINCE_TRACKING_LINK_LABEL,
   SINCE_TRACKING_QUESTION,
@@ -26,13 +27,54 @@ function print(weekOf: string, bpi: number): SnapshotLike {
   return { week_of: weekOf, bpi_score: bpi, change_pct: null };
 }
 
+/** Rank gate is 8 prints. Pad the middle so first and latest stay put. */
+function padRankable(prints: readonly SnapshotLike[]): SnapshotLike[] {
+  const valid = prints.filter(
+    (p) =>
+      Number.isFinite(p.bpi_score) &&
+      p.bpi_score > 0 &&
+      /^\d{4}-\d{2}-\d{2}/.test(String(p.week_of)),
+  );
+  if (valid.length >= 8 || valid.length < 2) return [...prints];
+  const sorted = [...valid].sort((a, b) =>
+    String(a.week_of).localeCompare(String(b.week_of)),
+  );
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const start = Date.parse(`${String(first.week_of).slice(0, 10)}T00:00:00Z`);
+  const end = Date.parse(`${String(last.week_of).slice(0, 10)}T00:00:00Z`);
+  const used = new Set(valid.map((p) => String(p.week_of).slice(0, 10)));
+  const extras: SnapshotLike[] = [];
+  const need = 8 - valid.length;
+  for (let step = 1; extras.length < need && step < 500; step++) {
+    const week = new Date(start + ((end - start) * step) / 500)
+      .toISOString()
+      .slice(0, 10);
+    if (week <= String(first.week_of).slice(0, 10)) continue;
+    if (week >= String(last.week_of).slice(0, 10)) continue;
+    if (used.has(week)) continue;
+    used.add(week);
+    extras.push({
+      week_of: week,
+      bpi_score: (first.bpi_score + last.bpi_score) / 2,
+      change_pct: null,
+    });
+  }
+  return [...prints, ...extras];
+}
+
 function city(
   slug: string,
   name: string,
   prints: readonly SnapshotLike[] | null,
   state?: string,
 ): SinceTrackingCity {
-  return { slug, name, state, history: prints };
+  return {
+    slug,
+    name,
+    state,
+    history: prints ? padRankable(prints) : prints,
+  };
 }
 
 function span(
@@ -336,5 +378,70 @@ describe("buildSinceTrackingBoardFaq", () => {
 
     assert.equal(buildSinceTrackingBoardFaq(null), null);
     assert.equal(buildSinceTrackingBoardFaq([]), null);
+  });
+});
+
+describe("8-print rank gate and Joined list", () => {
+  function weekly(count: number, bpi: number, start: string): SnapshotLike[] {
+    const prints: SnapshotLike[] = [];
+    let t = Date.parse(`${start}T00:00:00Z`);
+    for (let i = 0; i < count; i++) {
+      prints.push(print(new Date(t).toISOString().slice(0, 10), bpi));
+      t += 7 * 24 * 60 * 60 * 1000;
+    }
+    return prints;
+  }
+
+  it("ranks cities with 8 prints and lists shorter tapes as Joined", () => {
+    const austin = city(
+      "austin-tx",
+      "Austin",
+      weekly(8, 10, "2025-12-22"),
+      "TX",
+    );
+    const dallas: SinceTrackingCity = {
+      slug: "dallas-tx",
+      name: "Dallas",
+      state: "TX",
+      history: weekly(7, 12, "2026-12-14"),
+    };
+    const miami: SinceTrackingCity = {
+      slug: "miami-fl",
+      name: "Miami",
+      state: "FL",
+      history: weekly(1, 11, "2026-12-14"),
+    };
+    const empty: SinceTrackingCity = {
+      slug: "phoenix-az",
+      name: "Phoenix",
+      state: "AZ",
+      history: [],
+    };
+    const cities = [dallas, austin, miami, empty];
+
+    const rows = buildSinceTrackingBoard(cities);
+    assert.ok(rows);
+    assert.deepEqual(
+      rows.map((row) => row.slug),
+      ["austin-tx"],
+    );
+    assert.equal(rows[0].total, 1);
+    assert.equal(
+      rows.some((row) => row.slug === "dallas-tx"),
+      false,
+    );
+
+    const joined = buildSinceTrackingJoined(cities);
+    assert.deepEqual(
+      joined.map((row) => [row.slug, row.label]),
+      [
+        ["dallas-tx", "Joined Dec 14, 2026"],
+        ["miami-fl", "Joined Dec 14, 2026"],
+      ],
+    );
+    assert.equal(
+      joined.some((row) => row.slug === "austin-tx" || row.slug === "phoenix-az"),
+      false,
+    );
   });
 });

@@ -21,12 +21,48 @@ function print(weekOf: string, bpi: number): SnapshotLike {
   return { week_of: weekOf, bpi_score: bpi, change_pct: null };
 }
 
+/** Rank gate is 8 prints. Pad the middle so first and latest stay put. */
+function padRankable(prints: readonly SnapshotLike[]): SnapshotLike[] {
+  const valid = prints.filter(
+    (p) =>
+      Number.isFinite(p.bpi_score) &&
+      p.bpi_score > 0 &&
+      /^\d{4}-\d{2}-\d{2}/.test(String(p.week_of)),
+  );
+  if (valid.length >= 8 || valid.length < 2) return [...prints];
+  const sorted = [...valid].sort((a, b) =>
+    String(a.week_of).localeCompare(String(b.week_of)),
+  );
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const start = Date.parse(`${String(first.week_of).slice(0, 10)}T00:00:00Z`);
+  const end = Date.parse(`${String(last.week_of).slice(0, 10)}T00:00:00Z`);
+  const used = new Set(valid.map((p) => String(p.week_of).slice(0, 10)));
+  const extras: SnapshotLike[] = [];
+  const need = 8 - valid.length;
+  for (let step = 1; extras.length < need && step < 500; step++) {
+    const week = new Date(start + ((end - start) * step) / 500)
+      .toISOString()
+      .slice(0, 10);
+    if (week <= String(first.week_of).slice(0, 10)) continue;
+    if (week >= String(last.week_of).slice(0, 10)) continue;
+    if (used.has(week)) continue;
+    used.add(week);
+    extras.push({
+      week_of: week,
+      bpi_score: (first.bpi_score + last.bpi_score) / 2,
+      change_pct: null,
+    });
+  }
+  return [...prints, ...extras];
+}
+
 function city(
   slug: string,
   name: string,
   prints: readonly SnapshotLike[],
 ): InceptionCity {
-  return { slug, name, history: prints };
+  return { slug, name, history: padRankable(prints) };
 }
 
 function span(first: number, latest: number, name = "Austin", slug = "austin-tx"): InceptionCity {
@@ -56,11 +92,11 @@ const LIVE: InceptionCity[] = [
 ];
 
 const AUSTIN_SENTENCE =
-  "Austin: $14.87 → $10.41 since the week of Dec 22, 2025 (-$4.46, -30.0%). #10 of 10 since tracking began; Chicago leads at +5.8%.";
+  "Austin: $14.87 → $10.41 since the week of Dec 22, 2025 (-$4.46, -30.0%). #10 of 10 ranked; Chicago leads at +5.8%.";
 const CHICAGO_SENTENCE =
-  "Chicago: $14.54 → $15.38 since the week of Dec 22, 2025 (+$0.84, +5.8%). #1 of 10 since tracking began; New Orleans is next at +1.3%.";
+  "Chicago: $14.54 → $15.38 since the week of Dec 22, 2025 (+$0.84, +5.8%). #1 of 10 ranked; New Orleans is next at +1.3%.";
 const BOSTON_SENTENCE =
-  "Boston: $16.68 → $16.14 since the week of Dec 22, 2025 (-$0.54, -3.2%). #3 of 10 since tracking began; Chicago leads at +5.8%.";
+  "Boston: $16.68 → $16.14 since the week of Dec 22, 2025 (-$0.54, -3.2%). #3 of 10 ranked; Chicago leads at +5.8%.";
 
 describe("formatInceptionDelta and formatInceptionPercent", () => {
   it("prints the sign, the cents, and a one-decimal percent", () => {
@@ -245,7 +281,7 @@ describe("buildInceptionReadout", () => {
     assert.equal(buildInceptionReadout(cities, "austin-tx"), null);
     assert.equal(
       buildInceptionReadout(cities, "chicago-il")?.sentence,
-      "Chicago: $14.54 → $15.38 since the week of Dec 22, 2025 (+$0.84, +5.8%). #1 of 1 since tracking began.",
+      "Chicago: $14.54 → $15.38 since the week of Dec 22, 2025 (+$0.84, +5.8%). #1 of 1 ranked.",
     );
     assert.equal(buildInceptionReadout(cities, "missing"), null);
   });
@@ -326,7 +362,7 @@ describe("buildCityInceptionFaq", () => {
     );
     assert.equal(
       items[inception].a,
-      "Austin: $14.87 → $10.41 since the week of Dec 22, 2025 (-$4.46, -30.0%). #2 of 2 since tracking began; Chicago leads at +5.8%.",
+      "Austin: $14.87 → $10.41 since the week of Dec 22, 2025 (-$4.46, -30.0%). #2 of 2 ranked; Chicago leads at +5.8%.",
     );
 
     const jsonLd = buildFaqPageJsonLd(items);

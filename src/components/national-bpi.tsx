@@ -20,6 +20,16 @@ interface RecordWatchCity {
 
 interface NationalBpiProps {
   history: NationalBpiPoint[];
+  /**
+   * Like-for-like week-over-week percent. When passed (including null),
+   * this replaces the gap between the two level averages.
+   */
+  changePct?: number | null;
+  /**
+   * Sparkline series. The Founding 10 line once the level spans more than
+   * one board size; otherwise the same series as `history`.
+   */
+  chartHistory?: readonly NationalBpiPoint[];
   /** Lowest-BPI city name for share caption (optional). */
   cheapestCity?: string | null;
   /** Highest-BPI city name for share caption (optional). */
@@ -34,6 +44,8 @@ interface NationalBpiProps {
 
 export function NationalBpi({
   history,
+  changePct,
+  chartHistory,
   cheapestCity = null,
   mostExpensiveCity = null,
   rankLine = null,
@@ -46,9 +58,13 @@ export function NationalBpi({
   const previous = history.length >= 2 ? history[history.length - 2] : null;
 
   const change =
-    previous && previous.avg_bpi > 0
-      ? ((current.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 100
-      : null;
+    changePct !== undefined
+      ? changePct
+      : previous && previous.avg_bpi > 0
+        ? ((current.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 100
+        : null;
+  const chart = chartHistory && chartHistory.length > 0 ? chartHistory : history;
+  const foundingChart = chart !== history;
 
   const isUp = change !== null && change > 0;
   const isDown = change !== null && change < 0;
@@ -110,9 +126,9 @@ export function NationalBpi({
           {/* Right: sparkline */}
           <div className="flex-shrink-0">
             <p className="text-[10px] uppercase tracking-widest text-gray-400 mb-2 text-right">
-              {history.length}-Week Trend
+              {foundingChart ? "Founding 10" : `${chart.length}-Week Trend`}
             </p>
-            <Sparkline data={history} width={280} height={60} />
+            <Sparkline data={[...chart]} width={280} height={60} />
           </div>
         </div>
 

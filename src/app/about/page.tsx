@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getAllCities } from "@/lib/data";
+import { getAllCities, getNationalBpiHistory } from "@/lib/data";
+import { slugsOnWeek } from "@/lib/national";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { ShareStrip } from "@/components/share-strip";
@@ -16,34 +17,67 @@ export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
 const TITLE = "About | Burger Price Index";
-const DESCRIPTION =
-  "How the Burger Price Index prices America's favorite economic barometer — weighted fast-food, casual, and gourmet burgers across 10 US cities. Bloomberg Terminal rigor. Wendy's frostiness. Not financial advice.";
 const canonical = `${getSiteBaseUrl()}/about`;
 
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical },
-  openGraph: {
+function aboutDescription(count: number): string {
+  const coverage = count > 0 ? `${count} US cities` : "US cities";
+  return `How the Burger Price Index prices America's favorite economic barometer — weighted fast-food, casual, and gourmet burgers across ${coverage}. Bloomberg Terminal rigor. Wendy's frostiness. Not financial advice.`;
+}
+
+function joinCityNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
+function boardThisWeek(cities: Awaited<ReturnType<typeof getAllCities>>): {
+  count: number;
+  names: string[];
+} {
+  const history = getNationalBpiHistory(cities);
+  const latest = history.length > 0 ? history[history.length - 1] : null;
+  const series = cities.map((row) => ({
+    slug: row.city.slug,
+    history: row.history,
+  }));
+  const onBoard = latest
+    ? new Set(slugsOnWeek(series, latest.week_of))
+    : null;
+  const names = cities
+    .filter((city) => onBoard == null || onBoard.has(city.city.slug))
+    .map((city) => city.city.name)
+    .sort((a, b) => a.localeCompare(b));
+  return { count: names.length, names };
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { count } = boardThisWeek(await getAllCities());
+  const description = aboutDescription(count);
+  return {
     title: TITLE,
-    description: DESCRIPTION,
-    url: canonical,
-    images: [
-      {
-        url: aboutOgPath(),
-        width: 1200,
-        height: 630,
-        alt: "Burger Price Index — how we print the BPI",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [aboutOgPath()],
-  },
-};
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title: TITLE,
+      description,
+      url: canonical,
+      images: [
+        {
+          url: aboutOgPath(),
+          width: 1200,
+          height: 630,
+          alt: "Burger Price Index — how we print the BPI",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: TITLE,
+      description,
+      images: [aboutOgPath()],
+    },
+  };
+}
 
 const FAQ_ITEMS = [
   {
@@ -88,7 +122,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-function buildAboutJsonLd(): Record<string, unknown>[] {
+function buildAboutJsonLd(description: string): Record<string, unknown>[] {
   const base = getSiteBaseUrl();
   const pageUrl = `${base}/about`;
 
@@ -96,7 +130,7 @@ function buildAboutJsonLd(): Record<string, unknown>[] {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name: TITLE,
-    description: DESCRIPTION,
+    description,
     url: pageUrl,
     isPartOf: {
       "@type": "WebSite",
@@ -128,7 +162,9 @@ function buildAboutJsonLd(): Record<string, unknown>[] {
 
 export default async function AboutPage() {
   const cities = await getAllCities();
-  const jsonLd = buildAboutJsonLd();
+  const board = boardThisWeek(cities);
+  const description = aboutDescription(board.count);
+  const jsonLd = buildAboutJsonLd(description);
 
   return (
     <div className="min-h-screen bg-paper dark:bg-grill">
@@ -157,7 +193,7 @@ export default async function AboutPage() {
           <div className="mb-8">
             <ShareStrip
               shareUrl={aboutShareUrl()}
-              caption={buildAboutCaption({ cityCount: 10 })}
+              caption={buildAboutCaption({ cityCount: board.count })}
               label="Share the methodology"
             />
           </div>
@@ -170,9 +206,8 @@ export default async function AboutPage() {
               Index, but exclusively for the most important food group: burgers.
             </p>
             <p>
-              We currently track <strong>10 cities</strong>: Austin, Boston, Chicago,
-              Los Angeles, Nashville, New Orleans, New York, Portland, San Francisco,
-              and Seattle. Don&apos;t see yours? Request it on the{" "}
+              We currently track <strong>{board.count} cities</strong>
+              {board.names.length > 0 ? <>: {joinCityNames(board.names)}</> : null}. Don&apos;t see yours? Request it on the{" "}
               <Link href="/cities" className="text-ketchup dark:text-mustard hover:underline">
                 cities page
               </Link>

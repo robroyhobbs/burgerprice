@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
+import { likeForLikeNationalChange } from "@/lib/national";
 import { CitiesIndex } from "@/components/cities-index";
 import { Header } from "@/components/header";
 import { PrintDelayNotice } from "@/components/print-delay-notice";
@@ -171,16 +172,9 @@ export default async function CitiesPage({
     nationalHistory.length > 0
       ? nationalHistory[nationalHistory.length - 1]
       : null;
-  const nationalPrevious =
-    nationalHistory.length >= 2
-      ? nationalHistory[nationalHistory.length - 2]
-      : null;
-  const nationalChange =
-    nationalCurrent && nationalPrevious && nationalPrevious.avg_bpi > 0
-      ? ((nationalCurrent.avg_bpi - nationalPrevious.avg_bpi) /
-          nationalPrevious.avg_bpi) *
-        100
-      : null;
+  const nationalChange = likeForLikeNationalChange(
+    cities.map((city) => ({ slug: city.city.slug, history: city.history })),
+  );
 
   const weekOf =
     nationalCurrent?.week_of ??

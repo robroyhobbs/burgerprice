@@ -4,19 +4,25 @@ import {
   formatInceptionPercent,
   formatTapeWeekWithYear,
 } from "@/lib/city-readout";
-import type { SinceTrackingBoardRow } from "@/lib/since-tracking-board";
+import type {
+  SinceTrackingBoardRow,
+  SinceTrackingJoined,
+} from "@/lib/since-tracking-board";
 
 /**
  * Since Tracking Began board for /rankings.
  * Rows are already ranked (biggest percent gain since each city's own
- * first print leads). A city under two prints is not in the list.
+ * first print leads). A city under eight prints is not ranked; it is
+ * listed under the board as "Joined Mon D, YYYY".
  */
 export function SinceTrackingBoard({
   rows,
+  joined = [],
 }: {
   rows: readonly SinceTrackingBoardRow[] | null;
+  joined?: readonly SinceTrackingJoined[];
 }) {
-  if (!rows || rows.length === 0) return null;
+  if ((!rows || rows.length === 0) && joined.length === 0) return null;
 
   return (
     <section
@@ -37,12 +43,14 @@ export function SinceTrackingBoard({
           </h2>
           <p className="text-xs text-gray-400 mt-1">
             Each city&apos;s first print versus its latest. Biggest percent
-            gain leads. A single print is just the open.
+            gain leads. Rank starts after 8 weekly prints.
           </p>
         </div>
       </div>
 
       <div className="bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter overflow-hidden">
+        {rows && rows.length > 0 ? (
+        <>
         <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-grill-lighter text-[10px] uppercase tracking-widest text-gray-400 font-medium md:hidden">
           <span className="w-6">#</span>
           <span className="flex-1">City</span>
@@ -116,6 +124,28 @@ export function SinceTrackingBoard({
             </span>
           </Link>
         ))}
+        </>
+        ) : null}
+        {joined.length > 0 ? (
+          <ul className="border-t border-gray-100 dark:border-grill-lighter px-6 py-4 space-y-2">
+            {joined.map((city) => (
+              <li key={city.slug} className="flex items-baseline justify-between gap-3 text-sm">
+                <Link
+                  href={`/cities/${city.slug}`}
+                  className="font-medium text-gray-900 dark:text-white hover:text-ketchup dark:hover:text-mustard"
+                >
+                  {city.name}
+                  {city.state ? (
+                    <span className="text-gray-400 dark:text-gray-500 ml-1">
+                      {city.state}
+                    </span>
+                  ) : null}
+                </Link>
+                <span className="text-xs text-gray-400 whitespace-nowrap">{city.label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </section>
   );

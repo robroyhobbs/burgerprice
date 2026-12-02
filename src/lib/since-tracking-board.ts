@@ -3,6 +3,8 @@ import {
   formatInceptionPercent,
   formatTapeWeekWithYear,
   rankInceptionChanges,
+  selectTrackedPrints,
+  SINCE_TRACKING_RANK_MIN_PRINTS,
   type InceptionCity,
   type InceptionStanding,
 } from "./city-readout";
@@ -48,12 +50,25 @@ export const SINCE_TRACKING_HREF = "#since-tracking-began";
 export const SINCE_TRACKING_LINK_LABEL = "Since Tracking Began";
 
 /**
- * All cities with at least two tracked prints, biggest percent gain first.
+ * A city that has printed, but not enough times to rank.
+ * `label` is the line under the board: "Joined Dec 14, 2026".
+ */
+export interface SinceTrackingJoined {
+  slug: string;
+  name: string;
+  state: string | null;
+  joinedWeek: string;
+  label: string;
+}
+
+/**
+ * All cities with at least eight tracked prints, biggest percent gain first.
  *
  * Order, dollars, and percent are rankInceptionChanges — the same board
- * the city page ranks against. A city with fewer than two prints is left
- * out. Ties on the rounded percent stay in that order (city name, then
- * slug). Null when nobody qualifies. First slug wins.
+ * the city page ranks against. A city with fewer than eight prints is left
+ * out of the rank and listed by buildSinceTrackingJoined. Ties on the
+ * rounded percent stay in that order (city name, then slug). Null when
+ * nobody qualifies. First slug wins.
  */
 export function buildSinceTrackingBoard(
   cities: readonly SinceTrackingCity[],
@@ -78,6 +93,47 @@ export function buildSinceTrackingBoard(
     changePct: row.changePct,
     total: row.total,
   }));
+}
+
+/**
+ * Cities with at least one tracked print and fewer than eight.
+ * Listed under the board, not ranked. "Joined Mon D, YYYY" is the first
+ * print's week. Order is that week, then name, then slug.
+ */
+export function buildSinceTrackingJoined(
+  cities: readonly SinceTrackingCity[],
+): SinceTrackingJoined[] {
+  const seen = new Set<string>();
+  const joined: SinceTrackingJoined[] = [];
+
+  for (const city of cities) {
+    if (!city.slug || seen.has(city.slug)) continue;
+    seen.add(city.slug);
+    const prints = selectTrackedPrints(city.history);
+    if (
+      prints.length === 0 ||
+      prints.length >= SINCE_TRACKING_RANK_MIN_PRINTS
+    ) {
+      continue;
+    }
+    const joinedWeek = prints[0].week_of.slice(0, 10);
+    joined.push({
+      slug: city.slug,
+      name: city.name,
+      state: city.state ?? null,
+      joinedWeek,
+      label: `Joined ${formatTapeWeekWithYear(joinedWeek)}`,
+    });
+  }
+
+  joined.sort((a, b) => {
+    const byWeek = a.joinedWeek.localeCompare(b.joinedWeek);
+    if (byWeek !== 0) return byWeek;
+    const byName = a.name.localeCompare(b.name);
+    if (byName !== 0) return byName;
+    return a.slug.localeCompare(b.slug);
+  });
+  return joined;
 }
 
 /**

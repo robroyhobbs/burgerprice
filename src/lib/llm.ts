@@ -11,6 +11,8 @@
  * Cloud Run runtime service account via the metadata server (ADC).
  */
 
+import { COLLECT_FETCH_TIMEOUT_MS } from "./collect-budget";
+
 export type LlmProvider = "gemini" | "deepseek";
 
 export function resolveLlmProvider(): LlmProvider {
@@ -171,11 +173,16 @@ async function callGeminiJson(
     );
   }
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    },
+    project ? COLLECT_FETCH_TIMEOUT_MS : undefined,
+    "Vertex generateContent",
+  );
 
   if (!response.ok) {
     const text = await response.text();
@@ -194,11 +201,38 @@ async function callGeminiJson(
   return text ?? "";
 }
 
+/**
+ * AbortController cap for Vertex calls. API-key Gemini and DeepSeek are
+ * left uncapped here; the collect budget is what stops a new city.
+ */
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number | undefined,
+  label: string,
+): Promise<Response> {
+  if (timeoutMs == null) return fetch(url, init);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(`${label} timed out after ${timeoutMs}ms`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Cloud Run / GCE metadata server access token (ADC). */
 async function getGcpAccessToken(): Promise<string> {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
     { headers: { "Metadata-Flavor": "Google" } },
+    COLLECT_FETCH_TIMEOUT_MS,
+    "GCP metadata token",
   );
   if (!res.ok) {
     const text = await res.text();

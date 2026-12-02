@@ -705,9 +705,17 @@ export function buildRecordWatchFaq(
 
 /**
  * Tracked prints required before a city has a since-tracking-began change.
- * One print is the open; there is nothing to rank.
+ * One print is the open; there is nothing to compare.
  */
 export const INCEPTION_MIN_PRINTS = 2;
+
+/**
+ * Tracked prints required before a city is ranked on Since Tracking Began.
+ * Fewer than this and the city is listed as joined, not ranked. Records
+ * still need eight prior weeks, streaks two prints, the 4-week average
+ * four, and the rank range three — those gates are unchanged.
+ */
+export const SINCE_TRACKING_RANK_MIN_PRINTS = 8;
 
 export interface InceptionChange {
   first: { weekOf: string; bpi: number };
@@ -803,9 +811,10 @@ export function buildInceptionChange(
 
 /**
  * Rank cities by percent change since each city's own first print.
- * Biggest gain is #1. A city with fewer than two tracked prints is left
- * out of the board and the total. Ties on the rounded percent break by
- * city name, then slug, so ranks stay unique. First slug wins.
+ * Biggest gain is #1. A city with fewer than eight tracked prints is left
+ * out of the board and the total — a short tape is not a long-run rank.
+ * Ties on the rounded percent break by city name, then slug, so ranks stay
+ * unique. First slug wins.
  */
 export function rankInceptionChanges(
   cities: readonly InceptionCity[],
@@ -816,6 +825,9 @@ export function rankInceptionChanges(
   for (const city of cities) {
     if (!city.slug || seen.has(city.slug)) continue;
     seen.add(city.slug);
+    if (selectTrackedPrints(city.history).length < SINCE_TRACKING_RANK_MIN_PRINTS) {
+      continue;
+    }
     const change = buildInceptionChange(city.history);
     if (!change) continue;
     pending.push({ slug: city.slug, name: city.name, ...change });
@@ -838,8 +850,10 @@ export function rankInceptionChanges(
 
 /**
  * One city's place on the since-tracking-began board.
- * Null when that city has fewer than two tracked prints.
- * The sentence is the line the city block and the FAQ both print.
+ * Null when that city has fewer than eight tracked prints.
+ * The sentence is the line the city block, the FAQ, and FAQPage JSON-LD print.
+ * The rank reads "of N ranked" — N is cities on the board, not every city
+ * that has joined.
  */
 export function buildInceptionReadout(
   cities: readonly InceptionCity[],
@@ -890,7 +904,7 @@ function formatInceptionSentence(
   const move =
     `${self.name}: $${self.first.bpi.toFixed(2)} → $${self.latest.bpi.toFixed(2)} ` +
     `since the week of ${week} (${formatInceptionDelta(self.delta)}, ${formatInceptionPercent(self.changePct)}).`;
-  const place = `#${self.rank} of ${self.total} since tracking began`;
+  const place = `#${self.rank} of ${self.total} ranked`;
   if (self.rank === 1) {
     if (!next) return `${move} ${place}.`;
     return `${move} ${place}; ${next.name} is next at ${formatInceptionPercent(next.changePct)}.`;

@@ -1,4 +1,12 @@
-import { getAllCities, getNationalBpiHistory } from "@/lib/data";
+import {
+  getAllCities,
+  getFoundingNationalBpiHistory,
+  getNationalBpiHistory,
+} from "@/lib/data";
+import {
+  likeForLikeNationalChange,
+  nationalChartSeries,
+} from "@/lib/national";
 import {
   formatBiggestMoversLine,
   formatCityLlmsLine,
@@ -20,8 +28,9 @@ const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || "https://burgerprice.com").
  * History comes from the single getAllCities snapshot query (the same bulk
  * read /rankings and /data/bpi.json use). Rank, range, and records are
  * computed from that array. Movers use each city's stored week-over-week
- * change. The national range uses getNationalBpiHistory, the same series
- * as the homepage card. A missing print or a short tape drops that
+ * change. The national range uses the long-run series: the Founding 10
+ * once board sizes differ, otherwise the same averages as the homepage
+ * card. A missing print or a short tape drops that
  * clause instead of failing the document.
  */
 export async function GET() {
@@ -33,6 +42,10 @@ export async function GET() {
     .at(-1);
 
   const nationalHistory = getNationalBpiHistory(cities);
+  const series = cities.map((city) => ({
+    slug: city.city.slug,
+    history: city.history,
+  }));
   const nationalLine = formatNationalBpiLine(
     nationalHistory,
     cities.map(({ city, currentSnapshot }) => ({
@@ -42,6 +55,7 @@ export async function GET() {
       bpi: currentSnapshot?.bpi_score ?? null,
       weekOf: currentSnapshot?.week_of ?? null,
     })),
+    likeForLikeNationalChange(series),
   );
   const moversLine = formatBiggestMoversLine(
     cities.map(({ city, currentSnapshot }) => ({
@@ -52,7 +66,13 @@ export async function GET() {
       weekOf: currentSnapshot?.week_of ?? null,
     })),
   );
-  const nationalRangeLine = formatNationalRangeLine(nationalHistory);
+  const nationalRangeLine = formatNationalRangeLine(
+    nationalChartSeries(
+      nationalHistory,
+      getFoundingNationalBpiHistory(cities),
+      series,
+    ),
+  );
   const ranks = ranksPriciestFirst(cities);
   const records = latestWeek
     ? recordDirectionsBySlug(cities, latestWeek)

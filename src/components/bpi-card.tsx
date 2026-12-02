@@ -1,7 +1,9 @@
 import type { CityDashboardData, RawPrice } from "@/lib/types";
 import { getRestaurantUrl } from "@/lib/restaurant-utils";
+import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
 import { TrendArrow } from "./ui/trend-arrow";
 import { BurgerSpotlight } from "./burger-spotlight";
+import { NewCityBadge } from "./new-city-badge";
 
 interface BpiCardProps {
   data: CityDashboardData;
@@ -16,6 +18,7 @@ function findWebsite(name: string, prices: RawPrice[]): string | null {
 export function BpiCard({ data, isWinner }: BpiCardProps) {
   const { city, currentSnapshot, spotlight } = data;
   const rawPrices = (currentSnapshot?.raw_prices ?? []) as RawPrice[];
+  const showNew = isNewCity(trackedPrintCount(data.history));
 
   if (!currentSnapshot) {
     return (
@@ -23,6 +26,11 @@ export function BpiCard({ data, isWinner }: BpiCardProps) {
         <h2 className="font-headline text-2xl text-gray-400">
           {city.name}, {city.state}
         </h2>
+        {showNew ? (
+          <div className="mt-3">
+            <NewCityBadge withNote />
+          </div>
+        ) : null}
         <p className="text-gray-400 mt-6">Awaiting data...</p>
       </div>
     );
@@ -54,6 +62,11 @@ export function BpiCard({ data, isWinner }: BpiCardProps) {
           <span className="text-sm text-gray-400 dark:text-gray-500 mt-1 block">
             {city.state}
           </span>
+          {showNew ? (
+            <div className="mt-2">
+              <NewCityBadge withNote />
+            </div>
+          ) : null}
         </div>
         <div className="text-right">
           <span className="text-xs text-gray-400 bpi-number block">
