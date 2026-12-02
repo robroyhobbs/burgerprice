@@ -43,7 +43,11 @@ jobs:
           STALE="$(python3 -c '
           import json
           d = json.load(open("/tmp/health.json"))
-          print("false" if d.get("index_fresh") is True else "true")
+          fresh = d.get("index_fresh") is True
+          last = d.get("last_collect") or {}
+          failed = last.get("failed_cities") or 0
+          # Stale index, or the last collect left cities unprinted.
+          print("true" if (not fresh or failed > 0) else "false")
           ')"
           if [ "${{ github.event.inputs.force }}" = "true" ]; then STALE=true; fi
           echo "stale=${STALE}" >> "${GITHUB_OUTPUT}"
@@ -97,5 +101,7 @@ jobs:
           python3 -c '
           import json, sys
           d = json.load(open("/tmp/health.json"))
-          sys.exit(0 if d.get("index_fresh") is True else "index still stale after collect")
+          fresh = d.get("index_fresh") is True
+          failed = (d.get("last_collect") or {}).get("failed_cities") or 0
+          sys.exit(0 if fresh and failed == 0 else "index still stale or cities failed after collect")
           '

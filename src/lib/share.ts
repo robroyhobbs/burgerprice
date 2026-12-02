@@ -452,6 +452,6 @@ export function buildAboutCaption(opts?: {
   const coverage =
     opts?.cityCount && opts.cityCount > 0
       ? ` ${opts.cityCount} US cities on the tape.`
-      : " 10 US cities on the tape.";
+      : " US cities on the tape.";
   return `How we print the BPI — weighted Fast Food 20% / Casual 40% / Premium 40%.${coverage} Bloomberg Terminal rigor, Wendy's frostiness. Not financial advice. Read the methodology: ${aboutShareUrl()}`;
 }

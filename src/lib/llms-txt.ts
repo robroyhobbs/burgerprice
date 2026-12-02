@@ -66,14 +66,17 @@ function trackedNationalPoints(
  * National BPI line for the latest week in `history`.
  *
  * `history` is getNationalBpiHistory: one average per week, same series as
- * the homepage national card. WoW is that card's formula, (current − prior)
- * / prior, not a second average. Cheapest and priciest are current prints
+ * the homepage national card. WoW is that card's like-for-like change when
+ * `likeForLikePct` is passed: cities that printed in both weeks only.
+ * Omit it and the line falls back to (current − prior) / prior on this
+ * series. Cheapest and priciest are current prints
  * on that same week. Missing pieces are left off the line. Null when there
  * is no national print.
  */
 export function formatNationalBpiLine(
   history: readonly NationalHistoryPoint[],
   cities: readonly NationalCityPrint[],
+  likeForLikePct?: number | null,
 ): string | null {
   const points = trackedNationalPoints(history);
   if (points.length === 0) return null;
@@ -81,11 +84,13 @@ export function formatNationalBpiLine(
   const current = points[points.length - 1];
   const previous = points.length >= 2 ? points[points.length - 2] : null;
   const week = weekStamp(current.week_of)!;
-  // Same WoW as the homepage national card (page.tsx nationalChangePct).
+  // Same WoW as the homepage national card when the caller passes it.
   const changePct =
-    previous && previous.avg_bpi > 0
-      ? ((current.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 100
-      : null;
+    likeForLikePct !== undefined
+      ? likeForLikePct
+      : previous && previous.avg_bpi > 0
+        ? ((current.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 100
+        : null;
   const wow =
     changePct != null && Number.isFinite(changePct)
       ? ` (${pct(changePct)})`

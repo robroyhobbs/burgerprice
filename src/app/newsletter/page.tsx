@@ -2,7 +2,7 @@ import {
   getLatestNewsletter,
   getAllNewsletters,
 } from "@/lib/newsletter-data";
-import { getAllCities } from "@/lib/data";
+import { getAllCities, getNationalBpiHistory } from "@/lib/data";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { NewsletterEdition } from "@/components/newsletter-edition";
@@ -33,8 +33,18 @@ export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
 const TITLE = "BPI Weekly Newsletter | Burger Price Index";
-const DESCRIPTION =
-  "The weekly Burger Price Index market report. Financial analysis of burger prices across 10 US cities, delivered with the gravitas of a Wall Street trading desk.";
+
+function newsletterDescription(count: number): string {
+  const coverage = count > 0 ? `${count} US cities` : "US cities";
+  return `The weekly Burger Price Index market report. Financial analysis of burger prices across ${coverage}, delivered with the gravitas of a Wall Street trading desk.`;
+}
+
+async function latestBoardCount(): Promise<number> {
+  const cities = await getAllCities();
+  const history = getNationalBpiHistory(cities);
+  if (history.length > 0) return history[history.length - 1].city_count;
+  return cities.length;
+}
 
 const NEWSLETTER_CRUMBS = [
   { name: "Home", path: "/" },
@@ -42,7 +52,10 @@ const NEWSLETTER_CRUMBS = [
 ];
 
 export async function generateMetadata(): Promise<Metadata> {
-  const latest = await getLatestNewsletter();
+  const [latest, boardCount] = await Promise.all([
+    getLatestNewsletter(),
+    latestBoardCount(),
+  ]);
   const weekOf = latest?.week_of;
   const ogImage = newsletterOgPath(weekOf);
   const canonical = `${getSiteBaseUrl()}/newsletter`;
@@ -51,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
     : TITLE;
   const description = latest?.headline
     ? `BPI Weekly — week of ${latest.week_of}: ${latest.headline}`
-    : DESCRIPTION;
+    : newsletterDescription(boardCount);
 
   return {
     title,
@@ -114,12 +127,16 @@ export default async function NewsletterPage() {
     getAllNewsletters(),
     getAllCities(),
   ]);
+  const history = getNationalBpiHistory(cities);
+  const boardCount =
+    history.length > 0 ? history[history.length - 1].city_count : cities.length;
+  const description = newsletterDescription(boardCount);
 
   const crumbs = [...NEWSLETTER_CRUMBS];
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(crumbs);
   const webpageJsonLd = buildWebPageJsonLd({
     name: TITLE,
-    description: DESCRIPTION,
+    description,
     path: "/newsletter",
     dateModified: latest?.week_of ?? null,
   });

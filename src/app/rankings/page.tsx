@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
+import { likeForLikeNationalChange } from "@/lib/national";
 import {
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
@@ -50,6 +51,7 @@ import { SinceTrackingBoard } from "@/components/since-tracking-board";
 import {
   buildSinceTrackingBoard,
   buildSinceTrackingBoardFaq,
+  buildSinceTrackingJoined,
 } from "@/lib/since-tracking-board";
 
 export const dynamic = "force-dynamic";
@@ -224,16 +226,9 @@ export default async function RankingsPage() {
     nationalHistory.length > 0
       ? nationalHistory[nationalHistory.length - 1]
       : null;
-  const nationalPrevious =
-    nationalHistory.length >= 2
-      ? nationalHistory[nationalHistory.length - 2]
-      : null;
-  const nationalChange =
-    nationalCurrent && nationalPrevious && nationalPrevious.avg_bpi > 0
-      ? ((nationalCurrent.avg_bpi - nationalPrevious.avg_bpi) /
-          nationalPrevious.avg_bpi) *
-        100
-      : null;
+  const nationalChange = likeForLikeNationalChange(
+    cities.map((city) => ({ slug: city.city.slug, history: city.history })),
+  );
 
   const weekOf =
     nationalCurrent?.week_of ??
@@ -284,6 +279,7 @@ export default async function RankingsPage() {
   }));
   const momentumBoard = buildMomentumBoard(tapeCities);
   const sinceTrackingBoard = buildSinceTrackingBoard(tapeCities);
+  const sinceTrackingJoined = buildSinceTrackingJoined(tapeCities);
   const faqItems = rankingsFaqItems([
     buildPurchasingPowerBoardFaq(powerBoard),
     buildMomentumBoardFaq(momentumBoard),
@@ -497,7 +493,10 @@ export default async function RankingsPage() {
 
         <MomentumBoard rows={momentumBoard} />
 
-        <SinceTrackingBoard rows={sinceTrackingBoard} />
+        <SinceTrackingBoard
+          rows={sinceTrackingBoard}
+          joined={sinceTrackingJoined}
+        />
 
         {/* FAQ */}
         <section className="max-w-7xl mx-auto px-6 py-10">

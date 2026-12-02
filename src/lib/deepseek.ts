@@ -263,6 +263,11 @@ export async function generateNewsletter(data: {
     mostExpensive: { restaurant: string; price: number };
   }>;
   weekOf: string;
+  /**
+   * Like-for-like national week-over-week percent: cities that printed in
+   * both this week and the prior week. Null when that basket is empty.
+   */
+  nationalChangePct?: number | null;
   spotlightCity?: {
     name: string;
     burgerName: string;
@@ -306,12 +311,18 @@ export async function generateNewsletter(data: {
     ? `\nSpotlight suggestion: ${data.spotlightCity.name} — ${data.spotlightCity.restaurant}'s "${data.spotlightCity.burgerName}" at $${data.spotlightCity.price.toFixed(2)}`
     : "";
 
+  const nationalMove =
+    data.nationalChangePct == null || !Number.isFinite(data.nationalChangePct)
+      ? "National week-over-week change: unavailable (no city printed in both this week and the prior week). Do not invent a national percent from cities that joined this week."
+      : `National week-over-week change: ${data.nationalChangePct > 0 ? "+" : ""}${data.nationalChangePct.toFixed(1)}%. This is the like-for-like move across cities that printed in both this week and the prior week. Do not describe the national average as moving because new cities joined the board.`;
+
   const userPrompt = `Write the BPI Weekly Newsletter for the week of ${data.weekOf}.
 
 DATA:
 ${cityLines}
 
 National Average BPI: $${avgBpi.toFixed(2)}
+${nationalMove}
 Top movers: ${moverLines}
 National cheapest: $${nationalCheapest.cheapest.price.toFixed(2)} at ${nationalCheapest.cheapest.restaurant} (${nationalCheapest.name})
 National most expensive: $${nationalExpensive.mostExpensive.price.toFixed(2)} at ${nationalExpensive.mostExpensive.restaurant} (${nationalExpensive.name})${spotlightInfo}

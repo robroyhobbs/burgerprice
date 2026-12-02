@@ -74,6 +74,10 @@ export interface CollectStore {
   upsertPurchasingPower(row: PurchasingPowerInsert): Promise<void>;
   hasNewsletter(weekOf: string): Promise<boolean>;
   insertNewsletter(row: NewsletterInsert): Promise<void>;
+  /** Latest week strictly before `weekOf`, or null. */
+  latestPriorWeek(weekOf: string): Promise<string | null>;
+  /** BPI by city slug for one week. Read-only. */
+  listWeekScores(weekOf: string): Promise<Array<{ slug: string; bpi: number }>>;
 }
 
 export async function createCollectStore(): Promise<CollectStore> {
@@ -249,6 +253,31 @@ function createPostgresStore(): CollectStore {
         [row.week_of, row.headline, JSON.stringify(row.sections)],
       );
     },
+
+    async latestPriorWeek(weekOf) {
+      const { query } = await import("./db");
+      const res = await query<{ week_of: string | null }>(
+        `SELECT MAX(week_of)::text AS week_of FROM bpi_snapshots WHERE week_of < $1::date`,
+        [weekOf],
+      );
+      const week = res.rows[0]?.week_of;
+      return week ? week.slice(0, 10) : null;
+    },
+
+    async listWeekScores(weekOf) {
+      const { query } = await import("./db");
+      const res = await query<{ slug: string; bpi: string }>(
+        `SELECT c.slug, s.bpi_score::text AS bpi
+           FROM bpi_snapshots s
+           JOIN cities c ON c.id = s.city_id
+          WHERE s.week_of = $1::date`,
+        [weekOf],
+      );
+      return res.rows.map((row) => ({
+        slug: row.slug,
+        bpi: Number(row.bpi),
+      }));
+    },
   };
 }
 
@@ -334,6 +363,30 @@ async function createSupabaseStore(): Promise<CollectStore> {
     async insertNewsletter(row) {
       const { error } = await supabase.from("newsletters").insert(row);
       if (error) throw error;
+    },
+
+    async latestPriorWeek(weekOf) {
+      const { data } = await supabase
+        .from("bpi_snapshots")
+        .select("week_of")
+        .lt("week_of", weekOf)
+        .order("week_of", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return data?.week_of ? String(data.week_of).slice(0, 10) : null;
+    },
+
+    async listWeekScores(weekOf) {
+      const { data, error } = await supabase
+        .from("bpi_snapshots")
+        .select("bpi_score, cities(slug)")
+        .eq("week_of", weekOf);
+      if (error) throw error;
+      return (data ?? []).map((row) => {
+        const nested = row.cities as { slug?: string } | { slug?: string }[] | null;
+        const slug = Array.isArray(nested) ? nested[0]?.slug : nested?.slug;
+        return { slug: String(slug ?? ""), bpi: Number(row.bpi_score) };
+      }).filter((row) => row.slug.length > 0 && Number.isFinite(row.bpi));
     },
   };
 }

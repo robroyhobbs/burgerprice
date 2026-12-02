@@ -5,6 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { CityDashboardData } from "@/lib/types";
 import { vsNationalPct } from "@/lib/bpi";
+import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
+import { NewCityBadge } from "./new-city-badge";
 import { NearMeButton, type NearMeResult } from "./near-me";
 import { CityRequestForm } from "./city-request-form";
 
@@ -165,6 +167,7 @@ export function CitiesIndex({
                 .filter((c) => c.currentSnapshot)
                 .findIndex((c) => c.city.slug === item.city.slug) + 1;
             const vsNational = vsNationalPct(bpi, nationalBpi);
+            const showNew = isNewCity(trackedPrintCount(item.history));
 
             return (
               <Link
@@ -178,6 +181,11 @@ export function CitiesIndex({
                       {item.city.name}
                     </h3>
                     <p className="text-xs text-gray-400">{item.city.state}</p>
+                    {showNew ? (
+                      <div className="mt-2">
+                        <NewCityBadge withNote />
+                      </div>
+                    ) : null}
                   </div>
                   {globalRank > 0 && (
                     <span className="bpi-number text-xs font-bold text-gray-300 dark:text-gray-600">

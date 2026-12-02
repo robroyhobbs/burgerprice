@@ -1,0 +1,49 @@
+/**
+ * Collect has to finish inside the Cloud Run request limit. Vertex calls
+ * are capped on their own; this budget stops the loop from starting another
+ * city once the run is already close to that limit.
+ */
+export const COLLECT_FETCH_TIMEOUT_MS = 90_000;
+
+/** Do not start a new city once the run has been going this long. */
+export const COLLECT_TIME_BUDGET_MS = 780_000;
+
+export const COLLECT_BUDGET_ERROR =
+  "Stopped before start: collect time budget reached";
+
+/**
+ * Cities missing this week's snapshot go first so a budget stop fails the
+ * ones that still need a print, not the ones already on the tape.
+ * Relative order inside each group is preserved.
+ */
+export function orderCollectCities<T>(
+  cities: readonly T[],
+  hasSnapshot: (city: T) => boolean,
+): T[] {
+  const missing: T[] = [];
+  const present: T[] = [];
+  for (const city of cities) {
+    if (hasSnapshot(city)) present.push(city);
+    else missing.push(city);
+  }
+  return [...missing, ...present];
+}
+
+export type CollectCityAction = "existing" | "start" | "failed";
+
+/**
+ * `elapsedMs` is how long the run has already been going, before this city.
+ * Once the budget is hit, later missing cities are failed and not started.
+ * A city that already has this week's snapshot is recorded as existing
+ * either way — that check does not start a Vertex call.
+ */
+export function nextCollectAction(
+  hasSnapshot: boolean,
+  elapsedMs: number,
+  alreadyStopped: boolean,
+  budgetMs = COLLECT_TIME_BUDGET_MS,
+): CollectCityAction {
+  if (hasSnapshot) return "existing";
+  if (alreadyStopped || elapsedMs >= budgetMs) return "failed";
+  return "start";
+}

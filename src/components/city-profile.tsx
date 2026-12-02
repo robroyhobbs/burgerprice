@@ -32,6 +32,8 @@ import { buildCityCaption, cityShareUrl } from "@/lib/share";
 import { buildSameStoreCheck, buildSameStoreStory } from "@/lib/same-store";
 import type { RankLadder } from "@/lib/rank-ladder";
 import { RankLadderBlock } from "./rank-ladder";
+import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
+import { NewCityBadge } from "./new-city-badge";
 
 export interface PeerCity {
   name: string;
@@ -132,6 +134,7 @@ export function CityProfile({
     ? formatTapeWeek(currentSnapshot.week_of)
     : null;
 
+  const showNew = isNewCity(trackedPrintCount(data.history));
   const wage = getMinimumWage(city.slug, currentSnapshot?.week_of ?? null);
   const burgersPerHourValue =
     wage && bpi != null ? burgersPerHour(wage.min_wage, bpi) : null;
@@ -157,6 +160,7 @@ export function CityProfile({
           <span className="text-xl text-gray-400 dark:text-gray-500 mb-1">
             {city.state}
           </span>
+          {showNew ? <NewCityBadge withNote /> : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-6">
@@ -395,7 +399,7 @@ export function CityProfile({
                   Since Tracking Began
                 </span>
                 <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">
-                  #{inceptionReadout.rank} of {inceptionReadout.total}
+                  #{inceptionReadout.rank} of {inceptionReadout.total} ranked
                 </span>
               </div>
               <div className="flex items-end justify-between gap-3 text-xs">

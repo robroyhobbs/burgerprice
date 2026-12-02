@@ -5,6 +5,7 @@ import {
   getCityBySlug,
   getNationalBpiHistory,
 } from "@/lib/data";
+import { likeForLikeNationalChange } from "@/lib/national";
 import { getShowdownIndices, isShowdownRequest, parseShowdownPair } from "@/lib/showdown";
 
 export const runtime = "nodejs";
@@ -18,6 +19,16 @@ function formatWeek(weekOf: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+function likeForLikeWow(
+  cities: { city: { slug: string }; history: { week_of: string; bpi_score: number }[] }[],
+): number | null {
+  const change = likeForLikeNationalChange(
+    cities.map((city) => ({ slug: city.city.slug, history: city.history })),
+  );
+  if (change == null || !Number.isFinite(change)) return null;
+  return Math.round(change * 10) / 10;
 }
 
 function changeParts(change: number | null | undefined) {
@@ -754,7 +765,7 @@ function CitiesCard(props: {
 
 
 
-function AboutCard() {
+function AboutCard({ cityCount }: { cityCount: number | null }) {
   return (
     <div
       style={{
@@ -852,7 +863,9 @@ function AboutCard() {
             marginTop: 28,
           }}
         >
-          10 US cities · weekly reprint · not financial advice
+          {cityCount && cityCount > 0
+            ? `${cityCount} US cities · weekly reprint · not financial advice`
+            : "US cities · weekly reprint · not financial advice"}
         </div>
       </div>
       <div
@@ -968,8 +981,16 @@ export async function GET(request: NextRequest) {
   try {
     // About / methodology card — before showdown/city/national
     if (aboutParam === "1" || aboutParam === "true") {
+      let cityCount: number | null = null;
       try {
-        return new ImageResponse(<AboutCard />, {
+        const data = await getDashboardData();
+        const history = getNationalBpiHistory(data.cities);
+        cityCount = history.length > 0 ? history[history.length - 1].city_count : null;
+      } catch {
+        cityCount = null;
+      }
+      try {
+        return new ImageResponse(<AboutCard cityCount={cityCount} />, {
           width: 1200,
           height: 630,
         });
@@ -1019,7 +1040,6 @@ export async function GET(request: NextRequest) {
       const data = await getDashboardData();
       const history = getNationalBpiHistory(data.cities);
       const latest = history[history.length - 1];
-      const previous = history.length >= 2 ? history[history.length - 2] : null;
       const ranked = [...data.cities]
         .map((c) => ({
           shortLabel: c.city.name,
@@ -1031,12 +1051,7 @@ export async function GET(request: NextRequest) {
         .sort((a, b) => b.bpi - a.bpi);
 
       if (latest && ranked.length > 0) {
-        const changePct =
-          previous && previous.avg_bpi !== 0
-            ? Math.round(
-                ((latest.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 1000,
-              ) / 10
-            : null;
+        const changePct = likeForLikeWow(data.cities);
         const premium = ranked[0];
         const value = ranked[ranked.length - 1];
         try {
@@ -1066,7 +1081,6 @@ export async function GET(request: NextRequest) {
       const data = await getDashboardData();
       const history = getNationalBpiHistory(data.cities);
       const latest = history[history.length - 1];
-      const previous = history.length >= 2 ? history[history.length - 2] : null;
       const ranked = [...data.cities]
         .map((c) => ({
           label: `${c.city.name}, ${c.city.state}`,
@@ -1078,12 +1092,7 @@ export async function GET(request: NextRequest) {
         .sort((a, b) => b.bpi - a.bpi);
 
       if (latest && ranked.length > 0) {
-        const changePct =
-          previous && previous.avg_bpi !== 0
-            ? Math.round(
-                ((latest.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 1000,
-              ) / 10
-            : null;
+        const changePct = likeForLikeWow(data.cities);
         const top = ranked.slice(0, 3).map((c, i) => ({
           rank: i + 1,
           label: c.shortLabel,
@@ -1196,15 +1205,9 @@ export async function GET(request: NextRequest) {
     const data = await getDashboardData();
     const history = getNationalBpiHistory(data.cities);
     const latest = history[history.length - 1];
-    const previous = history.length >= 2 ? history[history.length - 2] : null;
 
     if (latest) {
-      const changePct =
-        previous && previous.avg_bpi !== 0
-          ? Math.round(
-              ((latest.avg_bpi - previous.avg_bpi) / previous.avg_bpi) * 1000,
-            ) / 10
-          : null;
+      const changePct = likeForLikeWow(data.cities);
       return new ImageResponse(
         (
           <NationalCard
