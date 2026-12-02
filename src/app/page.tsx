@@ -272,6 +272,7 @@ export default async function Home({ searchParams }: HomeProps) {
           recordHighs={records.highs}
           recordLows={records.lows}
         />
+        <NewsletterForm source="home" />
         <BpiExplainer
           avgBpi={nationalCurrent?.avg_bpi ?? null}
           changePct={nationalChangePct}
@@ -379,7 +380,6 @@ export default async function Home({ searchParams }: HomeProps) {
         />
         <PurchasingPower data={purchasingPower} />
         <FindYourCity cities={data.cities.map((c) => c.city)} />
-        <NewsletterForm />
       </main>
       <Footer />
     </div>

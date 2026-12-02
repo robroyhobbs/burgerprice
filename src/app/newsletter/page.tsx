@@ -12,6 +12,7 @@ import { buildBoardShakeupForWeek } from "@/lib/rank-ladder";
 import { buildPurchasingPowerBriefForWeek } from "@/lib/newsletter-purchasing-power";
 import { buildMomentumBriefForWeek } from "@/lib/newsletter-momentum";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { NewsletterForm } from "@/components/newsletter-form";
 import { ShareStrip } from "@/components/share-strip";
 import {
   buildNewsletterCaption,
@@ -166,6 +167,12 @@ export default async function NewsletterPage() {
                 Our analysts are preparing the inaugural edition. Check back soon.
               </p>
             </div>
+            <NewsletterForm
+              variant="compact"
+              tone="terminal"
+              source="newsletter"
+              className="max-w-4xl mx-auto mt-2 text-left"
+            />
             <NewsletterFaq />
           </div>
         </main>
@@ -206,6 +213,13 @@ export default async function NewsletterPage() {
           <div className="max-w-4xl mx-auto mb-6">
             <Breadcrumbs crumbs={crumbs} />
           </div>
+
+          <NewsletterForm
+            variant="compact"
+            tone="terminal"
+            source="newsletter"
+            className="max-w-4xl mx-auto mb-8"
+          />
 
           {/* Latest Edition */}
           <NewsletterEdition
