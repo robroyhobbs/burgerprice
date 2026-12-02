@@ -173,11 +173,10 @@ export async function GET(request: NextRequest) {
     let ppStatus = "skipped";
     if (collectedCities.length >= 1) {
       try {
-        const { getAllWages } = await import("@/lib/wages");
-        const wages = getAllWages();
+        const { getMinimumWage } = await import("@/lib/wages");
 
         for (const cityData of collectedCities) {
-          const wage = wages[cityData.slug];
+          const wage = getMinimumWage(cityData.slug, weekOf);
           const burgersPerHourValue = wage
             ? burgersPerHour(wage.min_wage, cityData.bpi)
             : null;
