@@ -69,9 +69,11 @@ export interface SinceTrackingJoined {
  * out of the rank and listed by buildSinceTrackingJoined. Ties on the
  * rounded percent stay in that order (city name, then slug). Null when
  * nobody qualifies. First slug wins.
+ * `asOf` stops every city on that week. Omit it for the latest print.
  */
 export function buildSinceTrackingBoard(
   cities: readonly SinceTrackingCity[],
+  asOf?: string | null,
 ): SinceTrackingBoardRow[] | null {
   const stateBySlug = new Map<string, string | null>();
   for (const city of cities) {
@@ -79,7 +81,7 @@ export function buildSinceTrackingBoard(
     stateBySlug.set(city.slug, city.state ?? null);
   }
 
-  const ranked = rankInceptionChanges(cities);
+  const ranked = rankInceptionChanges(cities, asOf);
   if (ranked.length === 0) return null;
 
   return ranked.map((row) => ({

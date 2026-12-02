@@ -241,6 +241,34 @@ describe("buildSinceTrackingBoard", () => {
     );
     assert.equal(rows.every((row) => row.changePct === 10), true);
   });
+
+  it("stops on an as-of week and leaves the open board on the latest print", () => {
+    const decoy = LIVE.map((entry) => ({
+      ...entry,
+      history: [
+        ...(entry.history ?? []),
+        print(
+          "2026-12-07T00:00:00.000Z",
+          entry.slug === "austin-tx" ? 30 : entry.slug === "chicago-il" ? 5 : 15,
+        ),
+      ],
+    }));
+    const open = buildSinceTrackingBoard(decoy);
+    const pinned = buildSinceTrackingBoard(decoy, "2026-11-30T00:00:00.000Z");
+    const live = buildSinceTrackingBoard(LIVE);
+    assert.ok(open);
+    assert.ok(pinned);
+    assert.ok(live);
+    assert.equal(open[0].slug, "austin-tx");
+    assert.equal(open.at(-1)?.slug, "chicago-il");
+    assert.deepEqual(
+      pinned.map((row) => [row.slug, row.changePct, row.rank]),
+      live.map((row) => [row.slug, row.changePct, row.rank]),
+    );
+    assert.equal(pinned[0].changePct, 5.8);
+    assert.equal(pinned.at(-1)?.changePct, -30);
+    assert.equal(buildSinceTrackingBoard(decoy, "not-a-week"), null);
+  });
 });
 
 describe("buildSinceTrackingBoardFaq", () => {
