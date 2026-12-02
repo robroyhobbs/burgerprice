@@ -20,6 +20,12 @@ import {
   type MomentumToken,
 } from "@/lib/newsletter-momentum";
 import { MOMENTUM_BOARD_LINK_LABEL } from "@/lib/momentum-board";
+import {
+  sinceTrackingBriefTokens,
+  NEWSLETTER_SINCE_TRACKING_HREF,
+  type SinceTrackingBrief,
+  type SinceTrackingToken,
+} from "@/lib/newsletter-since-tracking";
 import Link from "next/link";
 
 const cityLinkCls =
@@ -39,6 +45,8 @@ interface NewsletterEditionProps {
   purchasingPower?: PurchasingPowerBrief | null;
   /** Gap vs the 4-week average as of this edition. Omitted below four prints. */
   momentum?: MomentumBrief | null;
+  /** Change since the first print, as of this edition. Omitted on the open and below eight prints. */
+  sinceTracking?: SinceTrackingBrief | null;
 }
 
 function tapeKey(name: string): string {
@@ -103,6 +111,7 @@ export function NewsletterEdition({
   records,
   purchasingPower,
   momentum,
+  sinceTracking,
 }: NewsletterEditionProps) {
   const tapeReads = sameStore
     ? sections.theTape.map((m) => sameStore[tapeKey(m.city)]).filter(Boolean)
@@ -133,6 +142,8 @@ export function NewsletterEdition({
       {purchasingPower && <PurchasingPowerSection brief={purchasingPower} />}
 
       {momentum && <MomentumSection brief={momentum} />}
+
+      {sinceTracking && <SinceTrackingSection brief={sinceTracking} />}
 
       {/* Market Overview */}
       <Section title="MARKET OVERVIEW" icon="📊">
@@ -354,6 +365,46 @@ function MomentumSection({ brief }: { brief: MomentumBrief }) {
         </Link>
       </p>
     </Section>
+  );
+}
+
+function SinceTrackingSection({ brief }: { brief: SinceTrackingBrief }) {
+  const tokens = sinceTrackingBriefTokens(brief);
+  if (tokens.length === 0) return null;
+  return (
+    <Section title="SINCE TRACKING BEGAN" icon="📜">
+      <p className="text-sm text-gray-300 leading-relaxed">
+        <SinceTrackingLine tokens={tokens} />
+      </p>
+      <p className="mt-3 text-[11px] font-mono text-green-500/60 leading-relaxed">
+        <Link
+          href={NEWSLETTER_SINCE_TRACKING_HREF}
+          className="underline hover:text-green-400"
+        >
+          See the full board →
+        </Link>
+      </p>
+    </Section>
+  );
+}
+
+function SinceTrackingLine({ tokens }: { tokens: readonly SinceTrackingToken[] }) {
+  return (
+    <>
+      {tokens.map((token, i) =>
+        token.type === "city" ? (
+          <Link
+            key={`${token.slug}-${i}`}
+            href={`/cities/${token.slug}`}
+            className={cityLinkCls}
+          >
+            {token.name}
+          </Link>
+        ) : (
+          <Fragment key={`${token.type}-${i}`}>{token.text}</Fragment>
+        ),
+      )}
+    </>
   );
 }
 

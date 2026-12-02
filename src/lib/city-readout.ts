@@ -787,11 +787,13 @@ export function formatInceptionPercent(changePct: number): string {
  * Change from a city's own earliest tracked print to its latest.
  * Dollars are the cent-rounded prints, so the move matches the prices
  * the sentence shows. Null below two valid prints.
+ * `asOf` reads the series through that week. Omit it for the latest print.
  */
 export function buildInceptionChange(
   history: readonly SnapshotLike[] | null | undefined,
+  asOf?: string | null,
 ): InceptionChange | null {
-  const prints = selectTrackedPrints(history);
+  const prints = selectTrackedPrints(history, asOf);
   if (prints.length < INCEPTION_MIN_PRINTS) return null;
 
   const first = prints[0];
@@ -815,9 +817,12 @@ export function buildInceptionChange(
  * out of the board and the total — a short tape is not a long-run rank.
  * Ties on the rounded percent break by city name, then slug, so ranks stay
  * unique. First slug wins.
+ * `asOf` reads each tape through that week. Omit it for the latest print.
+ * A value that is not a date ranks nobody.
  */
 export function rankInceptionChanges(
   cities: readonly InceptionCity[],
+  asOf?: string | null,
 ): InceptionStanding[] {
   const pending: Omit<InceptionStanding, "rank" | "total">[] = [];
   const seen = new Set<string>();
@@ -825,10 +830,13 @@ export function rankInceptionChanges(
   for (const city of cities) {
     if (!city.slug || seen.has(city.slug)) continue;
     seen.add(city.slug);
-    if (selectTrackedPrints(city.history).length < SINCE_TRACKING_RANK_MIN_PRINTS) {
+    if (
+      selectTrackedPrints(city.history, asOf).length <
+      SINCE_TRACKING_RANK_MIN_PRINTS
+    ) {
       continue;
     }
-    const change = buildInceptionChange(city.history);
+    const change = buildInceptionChange(city.history, asOf);
     if (!change) continue;
     pending.push({ slug: city.slug, name: city.name, ...change });
   }

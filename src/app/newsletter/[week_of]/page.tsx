@@ -17,6 +17,7 @@ import { findRecordPrintsForWeek } from "@/lib/city-readout";
 import { buildBoardShakeupForWeek } from "@/lib/rank-ladder";
 import { buildPurchasingPowerBriefForWeek } from "@/lib/newsletter-purchasing-power";
 import { buildMomentumBriefForWeek } from "@/lib/newsletter-momentum";
+import { buildSinceTrackingBriefForWeek } from "@/lib/newsletter-since-tracking";
 import {
   buildNewsletterCaption,
   newsletterOgPath,
@@ -110,6 +111,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
   const records = findRecordPrintsForWeek(cities, weekKey);
   const purchasingPower = buildPurchasingPowerBriefForWeek(cities, weekKey);
   const momentum = buildMomentumBriefForWeek(cities, weekKey);
+  const sinceTracking = buildSinceTrackingBriefForWeek(cities, weekKey);
   const shareUrl = newsletterShareUrl(newsletter.week_of);
   const caption = buildNewsletterCaption({
     weekOf: newsletter.week_of,
@@ -174,6 +176,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
             records={records}
             purchasingPower={purchasingPower}
             momentum={momentum}
+            sinceTracking={sinceTracking}
           />
 
           <div className="max-w-4xl mx-auto">
