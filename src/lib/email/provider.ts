@@ -15,6 +15,9 @@ export interface OutboundEmail {
 
 export type SendResult = { ok: true; id: string | null } | { ok: false; error: string };
 
+/** CAN-SPAM: a commercial email with no physical postal address does not go out. */
+export const MISSING_POSTAL_REASON = "NEWSLETTER_POSTAL_ADDRESS not set";
+
 export function newsletterConfig() {
   return {
     enabled: process.env.NEWSLETTER_SEND_ENABLED === "true",
@@ -24,7 +27,8 @@ export function newsletterConfig() {
       "Burger Price Index <newsletter@burgerprice.com>",
     replyTo: process.env.NEWSLETTER_REPLY_TO || "",
     postalAddress: process.env.NEWSLETTER_POSTAL_ADDRESS || "",
-    maxPerRun: Math.max(1, Number(process.env.NEWSLETTER_MAX_PER_RUN) || 90),
+    // Confirms and issues share one run. 45 keeps a full pass under Resend's free 100/day.
+    maxPerRun: Math.max(1, Number(process.env.NEWSLETTER_MAX_PER_RUN) || 45),
     baseUrl: process.env.NEXT_PUBLIC_BASE_URL || "https://burgerprice.com",
   };
 }
@@ -35,9 +39,31 @@ export function canSend(): boolean {
   return c.enabled && Boolean(c.apiKey);
 }
 
-export async function sendEmail(msg: OutboundEmail): Promise<SendResult> {
+/**
+ * Resend body. `reply_to` is what sets the Reply-To header; Resend rejects a
+ * Reply-To entry inside the custom `headers` object.
+ */
+export function buildResendBody(msg: OutboundEmail, cfg = newsletterConfig()) {
+  return {
+    from: cfg.from,
+    to: [msg.to],
+    subject: msg.subject,
+    html: msg.html,
+    text: msg.text,
+    ...(cfg.replyTo ? { reply_to: cfg.replyTo } : {}),
+    ...(msg.headers ? { headers: msg.headers } : {}),
+    ...(msg.tags ? { tags: msg.tags } : {}),
+  };
+}
+
+export async function sendEmail(
+  msg: OutboundEmail,
+  opts?: { allowWhenDisabled?: boolean },
+): Promise<SendResult> {
   const c = newsletterConfig();
-  if (!c.enabled) return { ok: false, error: "NEWSLETTER_SEND_ENABLED is off" };
+  if (!c.enabled && !opts?.allowWhenDisabled) {
+    return { ok: false, error: "NEWSLETTER_SEND_ENABLED is off" };
+  }
   if (!c.apiKey) return { ok: false, error: "RESEND_API_KEY not set" };
 
   const headers: Record<string, string> = {
@@ -50,16 +76,7 @@ export async function sendEmail(msg: OutboundEmail): Promise<SendResult> {
     const res = await fetch(`${process.env.RESEND_API_URL || "https://api.resend.com"}/emails`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        from: c.from,
-        to: [msg.to],
-        subject: msg.subject,
-        html: msg.html,
-        text: msg.text,
-        ...(c.replyTo ? { reply_to: c.replyTo } : {}),
-        ...(msg.headers ? { headers: msg.headers } : {}),
-        ...(msg.tags ? { tags: msg.tags } : {}),
-      }),
+      body: JSON.stringify(buildResendBody(msg, c)),
       signal: AbortSignal.timeout(15_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
