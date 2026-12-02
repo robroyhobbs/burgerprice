@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeEmail, upsertSubscriber } from "@/lib/subscribers";
-import { canSend } from "@/lib/email/provider";
+import { canSend, newsletterConfig } from "@/lib/email/provider";
 import { sendConfirmation } from "@/lib/newsletter-mailer";
+import {
+  cleanSubscribeSource,
+  subscribeSuccessMessage,
+} from "@/lib/subscribe-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +15,6 @@ const rateLimitMap = new Map<string, number>();
 function clientIp(request: NextRequest): string {
   const fwd = request.headers.get("x-forwarded-for") ?? "";
   return fwd.split(",")[0]?.trim() || "unknown";
-}
-
-function cleanSource(raw: unknown): string {
-  if (typeof raw !== "string") return "web";
-  const s = raw.trim().toLowerCase().replace(/[^a-z0-9:_/-]/g, "").slice(0, 64);
-  return s || "web";
 }
 
 export async function POST(request: NextRequest) {
@@ -61,16 +59,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const outcome = await upsertSubscriber(email, cleanSource(body.source));
+    const outcome = await upsertSubscriber(email, cleanSubscribeSource(body.source));
     if (outcome.kind === "already_active") {
       return NextResponse.json({
         status: "ok",
         result: "already_subscribed",
+        sending: false,
         message: "You're already on the list. See you Monday.",
       });
     }
     // Double opt-in: mail the confirm link when sending is live. Failure here must not
     // lose the signup; the row is stored and the cron confirm backlog retries.
+    const sending = newsletterConfig().enabled;
     if (canSend()) {
       try {
         await sendConfirmation(outcome.subscriber);
@@ -81,8 +81,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       status: "ok",
       result: outcome.kind === "already_pending" ? "already_pending" : "pending",
-      message:
-        "You're on the list. Watch your inbox for a quick confirm link before the first Monday print.",
+      sending,
+      message: subscribeSuccessMessage(sending),
     });
   } catch (err) {
     console.error("subscribe: storage failed:", err);

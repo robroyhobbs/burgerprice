@@ -10,6 +10,8 @@ import { NewsletterEdition } from "@/components/newsletter-edition";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ShareStrip } from "@/components/share-strip";
 import { EditionNav } from "@/components/edition-nav";
+import { NewsletterForm } from "@/components/newsletter-form";
+import { issueSubscribeSource } from "@/lib/subscribe-copy";
 import { buildWeekSameStoreReads } from "@/lib/same-store";
 import { findRecordPrintsForWeek } from "@/lib/city-readout";
 import { buildBoardShakeupForWeek } from "@/lib/rank-ladder";
@@ -181,6 +183,12 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
               label="SHARE THE PRINT"
             />
             <EditionNav older={older} newer={newer} />
+            <NewsletterForm
+              variant="compact"
+              tone="terminal"
+              source={issueSubscribeSource(weekKey)}
+              className="mt-10"
+            />
           </div>
 
           <section

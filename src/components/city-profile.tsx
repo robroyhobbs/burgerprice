@@ -34,6 +34,8 @@ import type { RankLadder } from "@/lib/rank-ladder";
 import { RankLadderBlock } from "./rank-ladder";
 import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
 import { NewCityBadge } from "./new-city-badge";
+import { NewsletterForm } from "./newsletter-form";
+import { citySubscribeSource } from "@/lib/subscribe-copy";
 
 export interface PeerCity {
   name: string;
@@ -265,6 +267,12 @@ export function CityProfile({
           </p>
         </div>
       )}
+
+      <NewsletterForm
+        variant="compact"
+        source={citySubscribeSource(city.slug)}
+        className="mb-8"
+      />
 
       {/* ON THE TAPE — recent weeks WoW strip (same history as chart) */}
       {tapePrints.length >= 2 && (
