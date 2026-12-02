@@ -460,7 +460,7 @@ describe("buildPurchasingPowerBoard", () => {
   });
 
   it("agrees with the city-page rank for every city on the shared wage table", () => {
-    const wages = getAllWages();
+    const wages = getAllWages(WEEK);
     const slugs = Object.keys(wages);
     assert.equal(slugs.length >= 2, true);
     const cities: PowerCity[] = slugs.map((slug, index) =>

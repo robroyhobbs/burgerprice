@@ -13,6 +13,9 @@ import type {
   MarketFactor,
 } from "./types";
 import { calculateBpi, calculateChange, findExtremes } from "./bpi";
+import { cityBySlug } from "./city-roster";
+import { burgersPerHour } from "./purchasing-power-rank";
+import { getMinimumWage } from "./wages";
 import {
   WEEKS,
   BOSTON_PRICES,
@@ -24,24 +27,20 @@ import {
 } from "./seed-data";
 import { resolveDataMode, isDatabaseRequired } from "./mode";
 
-const CITIES: City[] = [
-  {
-    id: "boston",
-    name: "Boston",
-    state: "MA",
-    slug: "boston-ma",
-    lat: 42.3601,
-    lng: -71.0589,
-  },
-  {
-    id: "seattle",
-    name: "Seattle",
-    state: "WA",
-    slug: "seattle-wa",
-    lat: 47.6062,
-    lng: -122.3321,
-  },
-];
+function seedCity(id: string, slug: string): City {
+  const roster = cityBySlug(slug);
+  if (!roster) throw new Error(`Roster is missing seed city ${slug}`);
+  return {
+    id,
+    name: roster.name,
+    state: roster.state,
+    slug: roster.slug,
+    lat: roster.lat,
+    lng: roster.lng,
+  };
+}
+
+const CITIES: City[] = [seedCity("boston", "boston-ma"), seedCity("seattle", "seattle-wa")];
 
 function num(v: unknown): number {
   if (v == null || v === "") return 0;
@@ -762,6 +761,26 @@ export function getSpreadData(cities: CityDashboardData[]): {
 }
 
 /**
+ * Homepage widget reads stored purchasing_power rows for the week's BPI,
+ * then replaces min wage and burgers/hr with the roster rate in force for
+ * that week. Stored rows are not updated.
+ */
+function withScheduledWage(
+  entry: PurchasingPowerEntry,
+  week: string,
+): PurchasingPowerEntry {
+  const wage = getMinimumWage(entry.slug, week);
+  if (!wage) return entry;
+  const burgers = burgersPerHour(wage.min_wage, entry.avg_bpi);
+  if (burgers == null) return entry;
+  return {
+    ...entry,
+    min_wage: wage.min_wage,
+    burgers_per_hour: burgers,
+  };
+}
+
+/**
  * Get purchasing power data for the latest week.
  */
 export async function getPurchasingPower(): Promise<PurchasingPowerEntry[]> {
@@ -796,14 +815,19 @@ export async function getPurchasingPower(): Promise<PurchasingPowerEntry[]> {
         [bestWeek],
       );
 
-      return dataRes.rows.map((row) => ({
-        city: String(row.city_name),
-        state: String(row.state),
-        slug: String(row.slug),
-        min_wage: num(row.min_wage),
-        avg_bpi: num(row.avg_bpi),
-        burgers_per_hour: num(row.burgers_per_hour),
-      }));
+      return dataRes.rows.map((row) =>
+        withScheduledWage(
+          {
+            city: String(row.city_name),
+            state: String(row.state),
+            slug: String(row.slug),
+            min_wage: num(row.min_wage),
+            avg_bpi: num(row.avg_bpi),
+            burgers_per_hour: num(row.burgers_per_hour),
+          },
+          bestWeek,
+        ),
+      );
     } catch (err) {
       if (isDatabaseRequired()) {
         console.error("Purchasing power Postgres query error:", err);
@@ -861,14 +885,17 @@ export async function getPurchasingPower(): Promise<PurchasingPowerEntry[]> {
 
     return data.map((row: Record<string, unknown>) => {
       const city = row.cities as { name: string; state: string; slug: string };
-      return {
-        city: city.name,
-        state: city.state,
-        slug: city.slug,
-        min_wage: Number(row.min_wage),
-        avg_bpi: Number(row.avg_bpi),
-        burgers_per_hour: Number(row.burgers_per_hour),
-      };
+      return withScheduledWage(
+        {
+          city: city.name,
+          state: city.state,
+          slug: city.slug,
+          min_wage: Number(row.min_wage),
+          avg_bpi: Number(row.avg_bpi),
+          burgers_per_hour: Number(row.burgers_per_hour),
+        },
+        bestWeek,
+      );
     });
   } catch {
     return [];

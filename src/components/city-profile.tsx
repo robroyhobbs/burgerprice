@@ -132,7 +132,7 @@ export function CityProfile({
     ? formatTapeWeek(currentSnapshot.week_of)
     : null;
 
-  const wage = getMinimumWage(city.slug);
+  const wage = getMinimumWage(city.slug, currentSnapshot?.week_of ?? null);
   const burgersPerHourValue =
     wage && bpi != null ? burgersPerHour(wage.min_wage, bpi) : null;
 
