@@ -7,6 +7,7 @@ import {
 } from "@/lib/data";
 import { likeForLikeNationalChange } from "@/lib/national";
 import { getShowdownIndices, isShowdownRequest, parseShowdownPair } from "@/lib/showdown";
+import { stripNewsletterBrandPrefix } from "@/lib/newsletter-headline";
 
 export const runtime = "nodejs";
 
@@ -1013,14 +1014,14 @@ export async function GET(request: NextRequest) {
           const { getNewsletterByWeek } = await import("@/lib/newsletter-data");
           const edition = await getNewsletterByWeek(weekOf);
           if (edition?.headline) {
-            headline = edition.headline;
+            headline = stripNewsletterBrandPrefix(edition.headline);
             weekOf = edition.week_of;
           }
         } else {
           const { getLatestNewsletter } = await import("@/lib/newsletter-data");
           const edition = await getLatestNewsletter();
           if (edition?.headline) {
-            headline = edition.headline;
+            headline = stripNewsletterBrandPrefix(edition.headline);
             weekOf = edition.week_of;
           }
         }

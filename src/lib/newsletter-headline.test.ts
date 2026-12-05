@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { renderIssueEmail } from "./email/templates.ts";
+import { stripNewsletterBrandPrefix } from "./newsletter-headline.ts";
+import { buildNewsletterCaption, newsletterShareUrl } from "./share.ts";
+import type { NewsletterEdition } from "./types.ts";
+
+const LIVE =
+  "BPI Weekly: Broad Coastal Pullback Sinks Index as Chicago Mounts Bullish Divergence";
+const LIVE_BODY =
+  "Broad Coastal Pullback Sinks Index as Chicago Mounts Bullish Divergence";
+
+function brandCount(s: string): number {
+  return s.match(/bpi weekly/gi)?.length ?? 0;
+}
+
+function edition(headline: string, sectionsHeadline = headline): NewsletterEdition {
+  return {
+    id: "1",
+    week_of: "2026-12-05",
+    headline,
+    created_at: "2026-12-05T15:00:00Z",
+    sections: {
+      headline: sectionsHeadline,
+      marketOverview: "Coastal baskets gave ground.",
+      theTape: [],
+      citySpotlight: { city: "Chicago", narrative: "The board diverged." },
+      burgerOfTheWeek: {
+        restaurant: "Au Cheval",
+        burger: "Single",
+        city: "Chicago",
+        price: 19,
+        review: "Still the print.",
+      },
+      theSpread: {
+        cheapest: { restaurant: "A", city: "Austin", price: 5 },
+        mostExpensive: { restaurant: "B", city: "New York", price: 22 },
+        commentary: "Wide.",
+      },
+      analystsCorner: { title: "Notes", essay: "Hold the line." },
+    },
+  };
+}
+
+describe("stripNewsletterBrandPrefix", () => {
+  it("strips a leading BPI Weekly prefix and the listed separators", () => {
+    assert.equal(stripNewsletterBrandPrefix(LIVE), LIVE_BODY);
+    assert.equal(stripNewsletterBrandPrefix("bpi weekly: lowercase desk"), "lowercase desk");
+    assert.equal(stripNewsletterBrandPrefix("BPI WEEKLY — em dash"), "em dash");
+    assert.equal(stripNewsletterBrandPrefix("BPI Weekly – en dash"), "en dash");
+    assert.equal(stripNewsletterBrandPrefix("BPI Weekly - hyphen"), "hyphen");
+    assert.equal(stripNewsletterBrandPrefix("BPI Weekly · middle dot"), "middle dot");
+    assert.equal(
+      stripNewsletterBrandPrefix("BPI Weekly Newsletter: the print"),
+      "the print",
+    );
+    assert.equal(
+      stripNewsletterBrandPrefix("  bpi   weekly   newsletter:   padded  "),
+      "padded",
+    );
+  });
+
+  it("leaves a headline alone when it has no leading brand prefix", () => {
+    assert.equal(stripNewsletterBrandPrefix("Beef is a mood"), "Beef is a mood");
+    assert.equal(
+      stripNewsletterBrandPrefix("BPI Weekly Market Report"),
+      "BPI Weekly Market Report",
+    );
+    assert.equal(
+      stripNewsletterBrandPrefix("The tape: BPI Weekly holds"),
+      "The tape: BPI Weekly holds",
+    );
+    assert.equal(stripNewsletterBrandPrefix("  Beef is a mood  "), "  Beef is a mood  ");
+  });
+
+  it("keeps the original headline when stripping would empty it", () => {
+    assert.equal(stripNewsletterBrandPrefix("BPI Weekly:"), "BPI Weekly:");
+    assert.equal(stripNewsletterBrandPrefix("  BPI Weekly —  "), "  BPI Weekly —  ");
+    assert.equal(
+      stripNewsletterBrandPrefix("BPI Weekly Newsletter:"),
+      "BPI Weekly Newsletter:",
+    );
+    assert.equal(stripNewsletterBrandPrefix(""), "");
+  });
+});
+
+describe("newsletter brand appears once next to a prefixed headline", () => {
+  it("builds an email subject with a single BPI Weekly", () => {
+    const email = renderIssueEmail({
+      edition: edition(LIVE),
+      baseUrl: "https://burgerprice.com",
+      unsubscribeUrl: "https://burgerprice.com/unsubscribe?token=abc",
+      postalAddress: "PO Box 1, Austin, TX 78701",
+    });
+    assert.equal(email.subject, `BPI Weekly · ${LIVE_BODY}`);
+    assert.equal(brandCount(email.subject), 1);
+    assert.match(email.html, new RegExp(`<h1[^>]*>${LIVE}<`));
+    assert.match(email.text, new RegExp(`^BPI WEEKLY · WEEK OF DECEMBER 5, 2026\\n${LIVE}$`, "m"));
+  });
+
+  it("still prefixes a headline that does not already carry the brand", () => {
+    const email = renderIssueEmail({
+      edition: edition("Beef is a mood"),
+      baseUrl: "https://burgerprice.com",
+      unsubscribeUrl: "https://burgerprice.com/unsubscribe?token=abc",
+      postalAddress: "",
+    });
+    assert.equal(email.subject, "BPI Weekly · Beef is a mood");
+    assert.equal(brandCount(email.subject), 1);
+  });
+
+  it("strips the brand from the sections headline when the edition headline is blank", () => {
+    const email = renderIssueEmail({
+      edition: edition("", LIVE),
+      baseUrl: "https://burgerprice.com",
+      unsubscribeUrl: "https://burgerprice.com/unsubscribe?token=abc",
+      postalAddress: "",
+    });
+    assert.equal(email.subject, `BPI Weekly · ${LIVE_BODY}`);
+    assert.match(email.html, new RegExp(`<h1[^>]*>${LIVE}<`));
+  });
+
+  it("keeps a brand-only headline in the subject rather than dropping it", () => {
+    const email = renderIssueEmail({
+      edition: edition("BPI Weekly:"),
+      baseUrl: "https://burgerprice.com",
+      unsubscribeUrl: "https://burgerprice.com/unsubscribe?token=abc",
+      postalAddress: "",
+    });
+    assert.equal(email.subject, "BPI Weekly · BPI Weekly:");
+  });
+
+  it("quotes the headline once inside the share caption", () => {
+    const caption = buildNewsletterCaption({
+      weekOf: "2026-12-05",
+      headline: LIVE,
+    });
+    assert.equal(
+      caption,
+      `BPI Weekly — week of Dec 5, 2026: "${LIVE_BODY}" The tape doesn't care about your feelings. Read the print: ${newsletterShareUrl("2026-12-05")}`,
+    );
+    assert.equal(brandCount(caption), 1);
+
+    const plain = buildNewsletterCaption({
+      weekOf: "2026-12-05",
+      headline: "Beef is a mood",
+    });
+    assert.equal(
+      plain,
+      `BPI Weekly — week of Dec 5, 2026: "Beef is a mood" The tape doesn't care about your feelings. Read the print: ${newsletterShareUrl("2026-12-05")}`,
+    );
+  });
+});

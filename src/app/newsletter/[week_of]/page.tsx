@@ -31,6 +31,7 @@ import {
   buildWebPageJsonLd,
   getSiteBaseUrl,
 } from "@/lib/json-ld";
+import { stripNewsletterBrandPrefix } from "@/lib/newsletter-headline";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -39,6 +40,10 @@ export const revalidate = 3600;
 
 interface PageProps {
   params: Promise<{ week_of: string }>;
+}
+
+function editionMetaTitle(headline: string): string {
+  return `${stripNewsletterBrandPrefix(headline)} | BPI Weekly`;
 }
 
 function weekOfLabel(weekOf: string): string {
@@ -55,7 +60,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const newsletter = await getNewsletterByWeek(week_of);
   if (!newsletter) return { title: "Not Found" };
 
-  const title = `${newsletter.headline} | BPI Weekly`;
+  const title = editionMetaTitle(newsletter.headline);
   const description = `Burger Price Index weekly market report for ${week_of}. Bloomberg Terminal energy, Wendy's drive-thru prices.`;
   const ogImage = newsletterOgPath(week_of);
   const canonical = `${getSiteBaseUrl()}/newsletter/${week_of}`;
@@ -139,7 +144,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
   const older =
     idx >= 0 && idx < editionKeys.length - 1 ? editionKeys[idx + 1] : null;
   const webpageJsonLd = buildWebPageJsonLd({
-    name: `${newsletter.headline} | BPI Weekly`,
+    name: editionMetaTitle(newsletter.headline),
     description: `Burger Price Index weekly market report for ${weekKey}. Bloomberg Terminal energy, Wendy's drive-thru prices.`,
     path: `/newsletter/${week_of}`,
     dateModified: weekKey,
