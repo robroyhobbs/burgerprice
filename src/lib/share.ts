@@ -2,6 +2,8 @@
  * Share URL + paste-ready caption helpers (deadpan financial tone).
  */
 
+import { stripNewsletterBrandPrefix } from "./newsletter-headline";
+
 const DEFAULT_BASE = "https://burgerprice.com";
 
 export function getShareBaseUrl(): string {
@@ -326,7 +328,8 @@ export function buildNewsletterCaption(opts: {
   const week = formatWeekShort(opts.weekOf);
   const rank = opts.rankLine?.trim().replace(/\.+$/, "");
   const movement = rank ? ` ${rank}.` : "";
-  return `BPI Weekly — week of ${week}: "${opts.headline}"${movement} The tape doesn't care about your feelings. Read the print: ${newsletterShareUrl(opts.weekOf)}`;
+  const headline = stripNewsletterBrandPrefix(opts.headline);
+  return `BPI Weekly — week of ${week}: "${headline}"${movement} The tape doesn't care about your feelings. Read the print: ${newsletterShareUrl(opts.weekOf)}`;
 }
 
 export function rankingsShareUrl(): string {

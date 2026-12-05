@@ -1,5 +1,6 @@
 import type { NewsletterEdition, NewsletterTapeMover } from "../types";
 import type { TapeSameStoreRead } from "../same-store";
+import { stripNewsletterBrandPrefix } from "../newsletter-headline";
 
 export interface RenderedEmail {
   subject: string;
@@ -137,7 +138,7 @@ export function renderIssueEmail(opts: {
   const week = edition.week_of.slice(0, 10);
   const webUrl = `${baseUrl}/newsletter/${week}`;
   const headline = edition.headline || s.headline || `The BPI print for ${weekLabel(week)}`;
-  const subject = `BPI Weekly · ${headline}`.slice(0, 140);
+  const subject = `BPI Weekly · ${stripNewsletterBrandPrefix(headline)}`.slice(0, 140);
   const tape = Array.isArray(s.theTape) ? s.theTape : [];
 
   const parts: string[] = [];

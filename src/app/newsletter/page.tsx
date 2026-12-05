@@ -28,6 +28,7 @@ import {
   buildWebPageJsonLd,
   getSiteBaseUrl,
 } from "@/lib/json-ld";
+import { stripNewsletterBrandPrefix } from "@/lib/newsletter-headline";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -61,12 +62,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const weekOf = latest?.week_of;
   const ogImage = newsletterOgPath(weekOf);
   const canonical = `${getSiteBaseUrl()}/newsletter`;
-  const title = latest?.headline
-    ? `${latest.headline} | BPI Weekly`
-    : TITLE;
-  const description = latest?.headline
-    ? `BPI Weekly — week of ${latest.week_of}: ${latest.headline}`
-    : newsletterDescription(boardCount);
+  let title = TITLE;
+  let description = newsletterDescription(boardCount);
+  if (latest?.headline) {
+    const editionHeadline = stripNewsletterBrandPrefix(latest.headline);
+    title = `${editionHeadline} | BPI Weekly`;
+    description = `BPI Weekly — week of ${latest.week_of}: ${editionHeadline}`;
+  }
 
   return {
     title,
