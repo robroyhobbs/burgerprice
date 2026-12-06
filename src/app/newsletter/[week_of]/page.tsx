@@ -31,7 +31,10 @@ import {
   buildWebPageJsonLd,
   getSiteBaseUrl,
 } from "@/lib/json-ld";
-import { stripNewsletterBrandPrefix } from "@/lib/newsletter-headline";
+import {
+  buildEditionMetaDescription,
+  stripNewsletterBrandPrefix,
+} from "@/lib/newsletter-headline";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -61,7 +64,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!newsletter) return { title: "Not Found" };
 
   const title = editionMetaTitle(newsletter.headline);
-  const description = `Burger Price Index weekly market report for ${week_of}. Bloomberg Terminal energy, Wendy's drive-thru prices.`;
+  const weekKey = String(newsletter.week_of).slice(0, 10);
+  const cities = await getAllCities();
+  const shakeup = buildBoardShakeupForWeek(cities, weekKey);
+  const description = buildEditionMetaDescription({
+    weekOf: weekKey,
+    climber: shakeup?.climber ?? null,
+    slider: shakeup?.slider ?? null,
+    spread: newsletter.sections?.theSpread ?? null,
+  });
   const ogImage = newsletterOgPath(week_of);
   const canonical = `${getSiteBaseUrl()}/newsletter/${week_of}`;
 
@@ -145,7 +156,12 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
     idx >= 0 && idx < editionKeys.length - 1 ? editionKeys[idx + 1] : null;
   const webpageJsonLd = buildWebPageJsonLd({
     name: editionMetaTitle(newsletter.headline),
-    description: `Burger Price Index weekly market report for ${weekKey}. Bloomberg Terminal energy, Wendy's drive-thru prices.`,
+    description: buildEditionMetaDescription({
+      weekOf: weekKey,
+      climber: shakeup?.climber ?? null,
+      slider: shakeup?.slider ?? null,
+      spread: newsletter.sections?.theSpread ?? null,
+    }),
     path: `/newsletter/${week_of}`,
     dateModified: weekKey,
   });

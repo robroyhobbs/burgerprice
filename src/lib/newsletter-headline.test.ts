@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderIssueEmail } from "./email/templates.ts";
-import { stripNewsletterBrandPrefix } from "./newsletter-headline.ts";
+import {
+  buildEditionMetaDescription,
+  EDITION_META_MAX,
+  genericEditionDescription,
+  stripNewsletterBrandPrefix,
+} from "./newsletter-headline.ts";
 import { buildNewsletterCaption, newsletterShareUrl } from "./share.ts";
 import type { NewsletterEdition } from "./types.ts";
 
@@ -150,4 +155,39 @@ describe("newsletter brand appears once next to a prefixed headline", () => {
       `BPI Weekly — week of Dec 5, 2026: "Beef is a mood" The tape doesn't care about your feelings. Read the print: ${newsletterShareUrl("2026-12-05")}`,
     );
   });
+});
+
+it("edition meta names climber, slide, and spread", () => {
+  const line = buildEditionMetaDescription({
+    weekOf: "2026-11-30",
+    climber: { name: "Portland", rank: 7, spots: 3 },
+    slider: { name: "Boston", rank: 5, spots: 1 },
+    spread: {
+      cheapest: { restaurant: "Wendy's", city: "Austin", price: 5.49 },
+      mostExpensive: { restaurant: "Au Cheval", city: "Chicago", price: 22 },
+    },
+  });
+  assert.equal(
+    line,
+    "BPI Weekly, week of Nov 30, 2026: Portland climbs 3 spots to #7, Boston slides 1 spot to #5. Burger spread $5.49 in Austin to $22 in Chicago.",
+  );
+  assert.ok(line.length <= EDITION_META_MAX);
+});
+
+it("edition meta drops spread when too long, falls back when empty", () => {
+  const long = "X".repeat(60);
+  const line = buildEditionMetaDescription({
+    weekOf: "2026-11-30",
+    climber: { name: long, rank: 1, spots: 2 },
+    spread: {
+      cheapest: { city: long, price: 5 },
+      mostExpensive: { city: long, price: 9 },
+    },
+  });
+  assert.ok(!line.includes("spread"));
+  assert.ok(line.length <= EDITION_META_MAX);
+  assert.equal(
+    buildEditionMetaDescription({ weekOf: "2026-11-30", spread: null }),
+    genericEditionDescription("2026-11-30"),
+  );
 });
