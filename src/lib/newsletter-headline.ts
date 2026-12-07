@@ -52,6 +52,15 @@ function metaPrice(price: number): string {
   return Number.isInteger(price) ? `$${price}` : `$${price.toFixed(2)}`;
 }
 
+/**
+ * Older editions store spread cities as "Los Angeles, CA". The rest of
+ * the line uses bare city names, so drop a trailing ", XX" state code.
+ */
+export function shortCityName(city: string): string {
+  const short = city.trim().replace(/,\s*[A-Z]{2}$/, "").trim();
+  return short || city.trim();
+}
+
 function spotsWord(n: number): string {
   return n === 1 ? "1 spot" : `${n} spots`;
 }
@@ -92,7 +101,7 @@ export function buildEditionMetaDescription(input: EditionMetaInput): string {
     lo.price > 0 && hi.price > lo.price && lo.city && hi.city
   ) {
     clauses.push(
-      `Burger spread ${metaPrice(lo.price)} in ${lo.city} to ${metaPrice(hi.price)} in ${hi.city}.`,
+      `Burger spread ${metaPrice(lo.price)} in ${shortCityName(lo.city)} to ${metaPrice(hi.price)} in ${shortCityName(hi.city)}.`,
     );
   }
 
