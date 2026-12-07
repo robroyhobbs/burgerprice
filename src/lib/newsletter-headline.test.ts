@@ -5,6 +5,7 @@ import {
   buildEditionMetaDescription,
   EDITION_META_MAX,
   genericEditionDescription,
+  shortCityName,
   stripNewsletterBrandPrefix,
 } from "./newsletter-headline.ts";
 import { buildNewsletterCaption, newsletterShareUrl } from "./share.ts";
@@ -190,4 +191,22 @@ it("edition meta drops spread when too long, falls back when empty", () => {
     buildEditionMetaDescription({ weekOf: "2026-11-30", spread: null }),
     genericEditionDescription("2026-11-30"),
   );
+});
+
+it("edition meta drops state codes from spread cities", () => {
+  const line = buildEditionMetaDescription({
+    weekOf: "2026-01-05",
+    climber: { name: "Los Angeles", rank: 3, spots: 6 },
+    slider: { name: "Seattle", rank: 8, spots: 4 },
+    spread: {
+      cheapest: { city: "Los Angeles, CA", price: 4.65 },
+      mostExpensive: { city: "New York, NY", price: 38 },
+    },
+  });
+  assert.equal(
+    line,
+    "BPI Weekly, week of Jan 5, 2026: Los Angeles climbs 6 spots to #3, Seattle slides 4 spots to #8. Burger spread $4.65 in Los Angeles to $38 in New York.",
+  );
+  assert.equal(shortCityName("Washington, D.C."), "Washington, D.C.");
+  assert.equal(shortCityName("Austin"), "Austin");
 });
