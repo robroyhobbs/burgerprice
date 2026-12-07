@@ -62,6 +62,16 @@ export type NewsletterInsert = {
   sections: unknown;
 };
 
+export type WeekSnapshotRow = {
+  slug: string;
+  name: string;
+  state: string;
+  bpi: number;
+  change: number | null;
+  cheapest: { restaurant: string; price: number };
+  mostExpensive: { restaurant: string; price: number };
+};
+
 export interface CollectStore {
   mode: "database" | "supabase";
   listCities(): Promise<CityRow[]>;
@@ -74,6 +84,10 @@ export interface CollectStore {
   upsertPurchasingPower(row: PurchasingPowerInsert): Promise<void>;
   hasNewsletter(weekOf: string): Promise<boolean>;
   insertNewsletter(row: NewsletterInsert): Promise<void>;
+  /** Overwrite one week's edition in place (same row id). Used by force-regenerate only. */
+  replaceNewsletter(row: NewsletterInsert): Promise<void>;
+  /** Every snapshot for one week, joined to its city. Read-only. */
+  listWeekSnapshots(weekOf: string): Promise<WeekSnapshotRow[]>;
   /** Latest week strictly before `weekOf`, or null. */
   latestPriorWeek(weekOf: string): Promise<string | null>;
   /** BPI by city slug for one week. Read-only. */
@@ -254,6 +268,58 @@ function createPostgresStore(): CollectStore {
       );
     },
 
+    async replaceNewsletter(row) {
+      const { query } = await import("./db");
+      await query(
+        `INSERT INTO newsletters (week_of, headline, sections)
+         VALUES ($1::date, $2, $3::jsonb)
+         ON CONFLICT (week_of) DO UPDATE SET
+           headline = EXCLUDED.headline,
+           sections = EXCLUDED.sections`,
+        [row.week_of, row.headline, JSON.stringify(row.sections)],
+      );
+    },
+
+    async listWeekSnapshots(weekOf) {
+      const { query } = await import("./db");
+      const res = await query<{
+        slug: string;
+        name: string;
+        state: string;
+        bpi_score: string;
+        change_pct: string | null;
+        cheapest_restaurant: string;
+        cheapest_price: string;
+        most_expensive_restaurant: string;
+        most_expensive_price: string;
+      }>(
+        `SELECT c.slug, c.name, c.state,
+                s.bpi_score::text AS bpi_score,
+                s.change_pct::text AS change_pct,
+                s.cheapest_restaurant,
+                s.cheapest_price::text AS cheapest_price,
+                s.most_expensive_restaurant,
+                s.most_expensive_price::text AS most_expensive_price
+           FROM bpi_snapshots s
+           JOIN cities c ON c.id = s.city_id
+          WHERE s.week_of = $1::date
+          ORDER BY c.name`,
+        [weekOf],
+      );
+      return res.rows.map((r) => ({
+        slug: r.slug,
+        name: r.name,
+        state: r.state,
+        bpi: Number(r.bpi_score),
+        change: r.change_pct == null ? null : Number(r.change_pct),
+        cheapest: { restaurant: r.cheapest_restaurant, price: Number(r.cheapest_price) },
+        mostExpensive: {
+          restaurant: r.most_expensive_restaurant,
+          price: Number(r.most_expensive_price),
+        },
+      }));
+    },
+
     async latestPriorWeek(weekOf) {
       const { query } = await import("./db");
       const res = await query<{ week_of: string | null }>(
@@ -363,6 +429,39 @@ async function createSupabaseStore(): Promise<CollectStore> {
     async insertNewsletter(row) {
       const { error } = await supabase.from("newsletters").insert(row);
       if (error) throw error;
+    },
+
+    async replaceNewsletter(row) {
+      const { error } = await supabase
+        .from("newsletters")
+        .upsert(row, { onConflict: "week_of" });
+      if (error) throw error;
+    },
+
+    async listWeekSnapshots(weekOf) {
+      const { data, error } = await supabase
+        .from("bpi_snapshots")
+        .select("*, cities!inner(slug, name, state)")
+        .eq("week_of", weekOf);
+      if (error) throw error;
+      return (data ?? []).map((s: Record<string, unknown>) => {
+        const city = s.cities as { slug: string; name: string; state: string };
+        return {
+          slug: String(city.slug),
+          name: String(city.name),
+          state: String(city.state),
+          bpi: Number(s.bpi_score),
+          change: s.change_pct == null ? null : Number(s.change_pct),
+          cheapest: {
+            restaurant: String(s.cheapest_restaurant),
+            price: Number(s.cheapest_price),
+          },
+          mostExpensive: {
+            restaurant: String(s.most_expensive_restaurant),
+            price: Number(s.most_expensive_price),
+          },
+        };
+      });
     },
 
     async latestPriorWeek(weekOf) {
