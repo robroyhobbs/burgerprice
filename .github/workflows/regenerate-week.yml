@@ -1,0 +1,74 @@
+name: Regenerate week
+
+# Manual only. Rebuilds one week's newsletter edition + market report from stored
+# snapshots via POST /api/cron/regenerate. Never sends email (sending stays in
+# "Newsletter send" behind NEWSLETTER_SEND_ENABLED).
+on:
+  workflow_dispatch:
+    inputs:
+      week_of:
+        description: "Week to regenerate (YYYY-MM-DD, a Monday)"
+        required: true
+        type: string
+      dry_run:
+        description: "Report what would be regenerated without writing"
+        type: boolean
+        default: true
+      allow_partial:
+        description: "Regenerate even if some cities have no snapshot that week"
+        type: boolean
+        default: false
+
+concurrency:
+  group: weekly-collect
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: gen-lang-client-0405402450
+  REGION: us-central1
+  SERVICE: burgerprice-web
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Validate input
+        env:
+          WEEK: ${{ github.event.inputs.week_of }}
+        run: |
+          [[ "${WEEK}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad week_of"; exit 1; }
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Call /api/cron/regenerate
+        env:
+          GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          WEEK: ${{ github.event.inputs.week_of }}
+          DRY: ${{ github.event.inputs.dry_run == 'true' && '1' || '0' }}
+          PARTIAL: ${{ github.event.inputs.allow_partial == 'true' && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          SECRET="${GH_CRON_SECRET:-}"
+          if [ -z "${SECRET}" ]; then
+            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+          fi
+          echo "::add-mask::${SECRET}"
+          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
+          echo "POST ${URL}/api/cron/regenerate?week=${WEEK}&dry_run=${DRY}&allow_partial=${PARTIAL}"
+          HTTP="$(curl -sS -o /tmp/regen.json -w '%{http_code}' --max-time 600 -X POST \
+            -H "X-Cron-Secret: ${SECRET}" \
+            "${URL}/api/cron/regenerate?week=${WEEK}&dry_run=${DRY}&allow_partial=${PARTIAL}")"
+          echo "HTTP ${HTTP}"
+          cat /tmp/regen.json; echo
+          [ "${HTTP}" = "200" ]
