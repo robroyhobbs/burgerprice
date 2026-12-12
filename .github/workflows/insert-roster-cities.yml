@@ -1,0 +1,89 @@
+name: Insert roster cities
+
+# One-off, manual. Inserts a roster launch cohort into the Cloud SQL `cities`
+# table via scripts/insert-roster-cities.ts. Idempotent (ON CONFLICT (slug) DO
+# NOTHING), never updates or deletes rows, never writes snapshots, never sends
+# email. dry_run defaults to true and only reads (counts + which slugs exist).
+# Connects the same way Cloud Run does: Cloud SQL unix socket + the
+# DATABASE_URL secret, via the Cloud SQL Auth Proxy.
+on:
+  workflow_dispatch:
+    inputs:
+      launch_week:
+        description: "Roster cohort to insert (cities whose launchWeek equals this)"
+        required: true
+        default: "2026-12-14"
+        type: string
+      dry_run:
+        description: "Dry run: connect read-only and report; write nothing"
+        type: boolean
+        default: true
+
+concurrency:
+  group: insert-roster-cities
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: gen-lang-client-0405402450
+  CLOUDSQL_INSTANCE: gen-lang-client-0405402450:us-central1:burgerprice-db
+
+jobs:
+  insert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Validate input
+        env:
+          WEEK: ${{ github.event.inputs.launch_week }}
+        run: |
+          [[ "${WEEK}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad launch_week"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Start Cloud SQL Auth Proxy (unix socket)
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /cloudsql && sudo chmod 777 /cloudsql
+          curl -fsSL -o cloud-sql-proxy https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64
+          chmod +x cloud-sql-proxy
+          ./cloud-sql-proxy --unix-socket /cloudsql "${CLOUDSQL_INSTANCE}" > /tmp/proxy.log 2>&1 &
+          for i in $(seq 1 30); do
+            [ -S "/cloudsql/${CLOUDSQL_INSTANCE}/.s.PGSQL.5432" ] && { echo "proxy ready"; exit 0; }
+            sleep 1
+          done
+          echo "proxy did not come up"; cat /tmp/proxy.log; exit 1
+
+      - name: Run insert script
+        env:
+          WEEK: ${{ github.event.inputs.launch_week }}
+          DRY: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          DATABASE_URL="$(gcloud secrets versions access latest --secret=DATABASE_URL --project="${PROJECT_ID}")"
+          echo "::add-mask::${DATABASE_URL}"
+          export DATABASE_URL
+          if [ "${DRY}" = "true" ]; then
+            npx --yes tsx scripts/insert-roster-cities.ts --launch-week="${WEEK}" --check-db
+          else
+            npx --yes tsx scripts/insert-roster-cities.ts --launch-week="${WEEK}" --apply
+          fi

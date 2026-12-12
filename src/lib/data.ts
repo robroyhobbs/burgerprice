@@ -291,6 +291,20 @@ function getSeedDashboardData(): DashboardData {
   };
 }
 
+/**
+ * Roster cities are inserted before their first collect. Until a city has a
+ * printed snapshot it stays off every public surface (boards, tickers,
+ * counts, sitemap, its own page) so it cannot show "—" rows, change the
+ * city count, or become the "first" city that sets the dashboard week.
+ * If nothing has printed at all (fresh database), nothing is hidden.
+ */
+export function onlyCitiesWithPrints<T extends { history: readonly unknown[] }>(
+  cities: readonly T[],
+): T[] {
+  const printed = cities.filter((c) => c.history.length > 0);
+  return printed.length > 0 ? printed : [...cities];
+}
+
 async function getPostgresDashboardData(): Promise<DashboardData> {
   const { query } = await import("./db");
 
@@ -333,7 +347,7 @@ async function getPostgresDashboardData(): Promise<DashboardData> {
     }
   }
 
-  const cities: CityDashboardData[] = citiesRes.rows.map((row) => {
+  const cities: CityDashboardData[] = onlyCitiesWithPrints(citiesRes.rows.map((row) => {
     const city = mapCity(row);
     const history = snapshotsByCity.get(city.id) ?? [];
     const current = history[history.length - 1] ?? null;
@@ -346,7 +360,7 @@ async function getPostgresDashboardData(): Promise<DashboardData> {
       spotlight: spotlightByCity.get(city.id) ?? null,
       history,
     };
-  });
+  }));
 
   const latestWeek =
     cities[0]?.currentSnapshot?.week_of ??
@@ -391,7 +405,7 @@ export async function getAllCities(): Promise<CityDashboardData[]> {
         snapshotsByCity.set(s.city_id, arr);
       }
 
-      return citiesRes.rows.map((row) => {
+      return onlyCitiesWithPrints(citiesRes.rows.map((row) => {
         const city = mapCity(row);
         const history = snapshotsByCity.get(city.id) ?? [];
         const current = history[history.length - 1] ?? null;
@@ -405,7 +419,7 @@ export async function getAllCities(): Promise<CityDashboardData[]> {
           spotlight: null,
           history,
         };
-      });
+      }));
     } catch (err) {
       if (isDatabaseRequired()) throw err;
       console.error("Postgres getAllCities failed:", err);
@@ -500,6 +514,8 @@ export async function getCityBySlug(
         [city.id],
       );
       const history = snapshotsRes.rows.map(mapSnapshot);
+      // Not printed yet: no public page (404) until the first collect lands.
+      if (history.length === 0) return null;
       const current = history[history.length - 1] ?? null;
       const previous = history.length >= 2 ? history[history.length - 2] : null;
 
@@ -592,7 +608,10 @@ export async function getAllCitySlugs(): Promise<string[]> {
   if (mode === "database") {
     try {
       const { query } = await import("./db");
-      const res = await query<{ slug: string }>(`SELECT slug FROM cities`);
+      const res = await query<{ slug: string }>(
+        `SELECT c.slug FROM cities c
+          WHERE EXISTS (SELECT 1 FROM bpi_snapshots s WHERE s.city_id = c.id)`,
+      );
       if (res.rows.length) return res.rows.map((c) => c.slug);
     } catch (err) {
       if (isDatabaseRequired()) throw err;
