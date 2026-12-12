@@ -2,7 +2,12 @@ name: Weekly collect backup
 
 # Safety net for the Cloud Scheduler job (burgerprice-weekly-collect, Mondays 10:00 UTC).
 # Runs a few hours later and only calls /api/cron/collect when /api/health says the
-# index is stale. Collect is idempotent per city/week, so a double run is a no-op.
+# week is not fully printed: index stale, failed cities, the last recorded collect
+# is not for the expected week (e.g. the scheduler request was cut off before it
+# recorded), or fewer cities printed than the roster expects. Collect skips
+# cities that already have the week's snapshot, so it only fills missing ones.
+# If the week was split across runs, the edition + market report are rebuilt
+# from all cities via /api/cron/regenerate (never sends email).
 on:
   schedule:
     - cron: "23 14 * * 1" # Monday 14:23 UTC
@@ -33,25 +38,25 @@ jobs:
       id-token: write
 
     steps:
-      - name: Check index freshness
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/backup-decision.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Check week coverage
         id: fresh
+        env:
+          FORCE: ${{ github.event.inputs.force }}
         run: |
           set -euo pipefail
           BODY="$(curl -fsS --retry 3 --retry-delay 5 "${PUBLIC_HEALTH}")"
           echo "health: ${BODY}"
           printf '%s' "${BODY}" > /tmp/health.json
-          STALE="$(python3 -c '
-          import json
-          d = json.load(open("/tmp/health.json"))
-          fresh = d.get("index_fresh") is True
-          last = d.get("last_collect") or {}
-          failed = last.get("failed_cities") or 0
-          # Stale index, or the last collect left cities unprinted.
-          print("true" if (not fresh or failed > 0) else "false")
-          ')"
-          if [ "${{ github.event.inputs.force }}" = "true" ]; then STALE=true; fi
+          DECISION="$(node scripts/backup-decision.mjs needs /tmp/health.json)"
+          echo "decision: ${DECISION}"
+          STALE="$(python3 -c 'import json,sys; print("true" if json.loads(sys.argv[1])["run"] else "false")' "${DECISION}")"
           echo "stale=${STALE}" >> "${GITHUB_OUTPUT}"
-          echo "Index stale (or forced): ${STALE}"
+          echo "Backup needed (or forced): ${STALE}"
 
       - name: Authenticate to Google Cloud (WIF)
         if: steps.fresh.outputs.stale == 'true'
@@ -91,17 +96,44 @@ jobs:
           cat /tmp/collect.json; echo
           [ "${HTTP}" = "200" ]
 
-      - name: Verify freshness
+      - name: Verify coverage
+        id: verify
         if: steps.fresh.outputs.stale == 'true'
         run: |
           set -euo pipefail
           BODY="$(curl -fsS --retry 3 --retry-delay 5 "${PUBLIC_HEALTH}")"
           echo "health after: ${BODY}"
-          printf '%s' "${BODY}" > /tmp/health.json
-          python3 -c '
-          import json, sys
-          d = json.load(open("/tmp/health.json"))
-          fresh = d.get("index_fresh") is True
-          failed = (d.get("last_collect") or {}).get("failed_cities") or 0
-          sys.exit(0 if fresh and failed == 0 else "index still stale or cities failed after collect")
-          '
+          printf '%s' "${BODY}" > /tmp/health-after.json
+          REGEN="$(node scripts/backup-decision.mjs regenerate /tmp/collect.json /tmp/health-after.json)"
+          echo "regenerate decision: ${REGEN}"
+          python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("regen=" + ("true" if d["run"] else "false")); print("week=" + (d["week"] or ""))' "${REGEN}" >> "${GITHUB_OUTPUT}"
+          VERIFY="$(node scripts/backup-decision.mjs verify /tmp/health-after.json)"
+          echo "verify: ${VERIFY}"
+          python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["ok"] else "week still not fully printed: " + ",".join(d["reasons"]))' "${VERIFY}"
+
+      # The week was split across runs, so the edition was generated from a subset.
+      # Rebuild edition + market report from every city. Never sends email; on
+      # failure the endpoint leaves the old edition in place.
+      - name: Regenerate edition from all cities
+        if: steps.fresh.outputs.stale == 'true' && steps.verify.outputs.regen == 'true'
+        continue-on-error: true
+        env:
+          GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          WEEK: ${{ steps.verify.outputs.week }}
+        run: |
+          set -euo pipefail
+          SECRET="${GH_CRON_SECRET:-}"
+          if [ -z "${SECRET}" ]; then
+            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+          fi
+          echo "::add-mask::${SECRET}"
+          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
+          echo "POST ${URL}/api/cron/regenerate?week=${WEEK}"
+          HTTP="$(curl -sS -o /tmp/regen.json -w '%{http_code}' --max-time 600 -X POST \
+            -H "X-Cron-Secret: ${SECRET}" "${URL}/api/cron/regenerate?week=${WEEK}")"
+          echo "HTTP ${HTTP}"
+          cat /tmp/regen.json; echo
+          if [ "${HTTP}" != "200" ]; then
+            echo "::warning::Edition regenerate for ${WEEK} returned ${HTTP}; the existing edition was kept."
+            exit 1
+          fi
