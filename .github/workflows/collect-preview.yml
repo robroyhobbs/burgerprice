@@ -1,0 +1,90 @@
+name: Collect preview (dry run)
+
+# Manual. Calls GET /api/cron/collect?dry=1&slug=<slug> for each slug. The dry
+# path researches prices and returns the snapshot it WOULD write ("wrote": false);
+# it never inserts a snapshot, spotlight, report, or newsletter and never sends
+# email. dry=1 is hard-coded here so this workflow cannot do a real collect.
+on:
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: "Comma-separated city slugs, e.g. dallas-tx,miami-fl,san-diego-ca"
+        required: true
+        type: string
+
+concurrency:
+  group: weekly-collect
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: gen-lang-client-0405402450
+  REGION: us-central1
+  SERVICE: burgerprice-web
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Validate input
+        env:
+          SLUGS: ${{ github.event.inputs.slugs }}
+        run: |
+          [[ "${SLUGS}" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || { echo "bad slugs"; exit 1; }
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Dry-run preview per city
+        env:
+          GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SLUGS: ${{ github.event.inputs.slugs }}
+        run: |
+          set -uo pipefail
+          SECRET="${GH_CRON_SECRET:-}"
+          if [ -z "${SECRET}" ]; then
+            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+          fi
+          echo "::add-mask::${SECRET}"
+          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
+          FAIL=0
+          IFS=',' read -ra LIST <<< "${SLUGS}"
+          for slug in "${LIST[@]}"; do
+            echo "=== ${slug}"
+            START=$(date +%s)
+            HTTP="$(curl -sS -o "/tmp/${slug}.json" -w '%{http_code}' --max-time 300 \
+              -H "X-Cron-Secret: ${SECRET}" \
+              "${URL}/api/cron/collect?dry=1&slug=${slug}")"
+            echo "HTTP ${HTTP} in $(( $(date +%s) - START ))s"
+            python3 - "${slug}" <<'PY'
+          import json, sys
+          slug = sys.argv[1]
+          try:
+              d = json.load(open(f"/tmp/{slug}.json"))
+          except Exception as e:
+              print("unparseable:", e); sys.exit(0)
+          s = d.get("snapshot") or {}
+          rp = s.get("raw_prices") or []
+          print(json.dumps({
+              "slug": d.get("slug"), "city": d.get("city"), "state": d.get("state"),
+              "wrote": d.get("wrote"), "week_of": d.get("week_of"), "error": d.get("error"),
+              "bpi_score": s.get("bpi_score"), "change_pct": s.get("change_pct"),
+              "sample_size": s.get("sample_size"), "avg_price": s.get("avg_price"),
+              "cheapest": [s.get("cheapest_restaurant"), s.get("cheapest_price")],
+              "most_expensive": [s.get("most_expensive_restaurant"), s.get("most_expensive_price")],
+              "sample_prices": rp[:6],
+          }))
+          PY
+            [ "${HTTP}" = "200" ] || FAIL=1
+            sleep 15
+          done
+          exit ${FAIL}
