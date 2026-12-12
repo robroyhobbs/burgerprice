@@ -24,10 +24,12 @@ import {
 } from "@/lib/share";
 import type { CityDashboardData } from "@/lib/types";
 import {
+  filterRecordPrintsBySameStore,
   findRecordPrints,
   recordPrintTokens,
   type CityRecordPrint,
 } from "@/lib/city-readout";
+import { buildWeekSameStoreReads } from "@/lib/same-store";
 import { buildTierLeaderboards, type TierLeaderboard } from "@/lib/restaurant-utils";
 import {
   buildBoardShakeup,
@@ -261,7 +263,14 @@ export default async function RankingsPage() {
   const shakeup = buildBoardShakeup(cities);
   const longestReign = shakeup ? buildLongestStreak(cities) : null;
   const bottomReign = shakeup ? buildBottomStreak(cities) : null;
-  const records = findRecordPrints(cities);
+  const printed = findRecordPrints(cities);
+  const recordWeek = (printed.highs[0] ?? printed.lows[0])?.weekOf;
+  const records = recordWeek
+    ? filterRecordPrintsBySameStore(
+        printed,
+        buildWeekSameStoreReads(cities, recordWeek),
+      )
+    : printed;
 
   const powerCities: PowerCity[] = cities.map((c) => ({
     slug: c.city.slug,

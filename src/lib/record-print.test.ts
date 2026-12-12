@@ -4,6 +4,7 @@ import {
   buildTradingRange,
   buildTradingRangeStory,
   classifyRecordPrint,
+  filterRecordPrintsBySameStore,
   findRecordPrints,
   findRecordPrintsForWeek,
   buildRecordWatchFaq,
@@ -279,6 +280,159 @@ describe("findRecordPrintsForWeek", () => {
     assert.deepEqual(highs, []);
     assert.deepEqual(lows, []);
     assert.equal(formatRecordPrintLine("high", highs), null);
+  });
+});
+
+describe("filterRecordPrintsBySameStore", () => {
+  const throughHigh = weekly([10, 11, 12, 13, 14.23, 12, 11, 13, 14.58]);
+  const throughLow = weekly(
+    [14, 13, 12.2, 15, 13, 12.5, 16, 13.1, 9.5],
+    "2026-01-05",
+  );
+  const highWeek = throughHigh[throughHigh.length - 1].week_of;
+  const lowWeek = throughLow[throughLow.length - 1].week_of;
+  const highLine =
+    "Record high: Portland, $14.58, highest print since tracking began (Dec 2025).";
+  const lowLine =
+    "Record low: Cleveland, $9.50, lowest print since tracking began (Jan 2026).";
+
+  function highs() {
+    return findRecordPrintsForWeek(
+      [city("portland-or", "Portland", throughHigh)],
+      highWeek,
+    );
+  }
+
+  function lows() {
+    return findRecordPrintsForWeek(
+      [city("cleveland-oh", "Cleveland", throughLow)],
+      lowWeek,
+    );
+  }
+
+  it("keeps a record high when same-store is up", () => {
+    const backed = filterRecordPrintsBySameStore(highs(), [
+      { slug: "portland-or", sameStore: 1.4 },
+    ]);
+    assert.deepEqual(
+      backed.highs.map((item) => item.name),
+      ["Portland"],
+    );
+    assert.equal(formatRecordPrintLine("high", backed.highs), highLine);
+    assert.equal(formatRecordPrintLine("low", backed.lows), null);
+  });
+
+  it("drops a record high when same-store is down", () => {
+    // Map key is the city-name key buildWeekSameStoreReads uses. The slug
+    // lives on the read, and that is what the filter matches.
+    const reads = new Map([
+      ["portland", { slug: "portland-or", sameStore: -3.1 }],
+    ]);
+    const backed = filterRecordPrintsBySameStore(highs(), reads);
+    assert.deepEqual(backed.highs, []);
+    assert.deepEqual(backed.lows, []);
+    assert.equal(formatRecordWatchCopy(backed), null);
+    assert.equal(buildRecordWatchFaq(backed), null);
+
+    const flat = filterRecordPrintsBySameStore(highs(), [
+      { slug: "portland-or", sameStore: 0 },
+    ]);
+    assert.deepEqual(flat.highs, []);
+    assert.equal(formatRecordWatchCopy(flat), null);
+  });
+
+  it("keeps a record high when same-store is missing", () => {
+    const otherCity = filterRecordPrintsBySameStore(highs(), [
+      { slug: "austin-tx", sameStore: -9 },
+    ]);
+    assert.equal(formatRecordPrintLine("high", otherCity.highs), highLine);
+
+    const empty = filterRecordPrintsBySameStore(highs(), []);
+    assert.equal(formatRecordPrintLine("high", empty.highs), highLine);
+
+    const omitted = filterRecordPrintsBySameStore(highs());
+    assert.equal(formatRecordPrintLine("high", omitted.highs), highLine);
+
+    const noOverlap = filterRecordPrintsBySameStore(highs(), [
+      { slug: "portland-or", sameStore: null },
+    ]);
+    assert.equal(formatRecordPrintLine("high", noOverlap.highs), highLine);
+  });
+
+  it("keeps a record low when same-store is down", () => {
+    const backed = filterRecordPrintsBySameStore(lows(), [
+      { slug: "cleveland-oh", sameStore: -2.4 },
+    ]);
+    assert.deepEqual(
+      backed.lows.map((item) => item.name),
+      ["Cleveland"],
+    );
+    assert.equal(formatRecordPrintLine("low", backed.lows), lowLine);
+    assert.equal(formatRecordPrintLine("high", backed.highs), null);
+  });
+
+  it("drops a record low when same-store is up", () => {
+    const reads = new Map([
+      ["cleveland", { slug: "cleveland-oh", sameStore: 1.8 }],
+    ]);
+    const backed = filterRecordPrintsBySameStore(lows(), reads);
+    assert.deepEqual(backed.lows, []);
+    assert.deepEqual(backed.highs, []);
+    assert.equal(formatRecordWatchCopy(backed), null);
+    assert.equal(buildRecordWatchFaq(backed), null);
+
+    const flat = filterRecordPrintsBySameStore(lows(), [
+      { slug: "cleveland-oh", sameStore: 0 },
+    ]);
+    assert.deepEqual(flat.lows, []);
+  });
+
+  it("keeps a record low when same-store is missing", () => {
+    const otherCity = filterRecordPrintsBySameStore(lows(), [
+      { slug: "austin-tx", sameStore: 4 },
+    ]);
+    assert.equal(formatRecordPrintLine("low", otherCity.lows), lowLine);
+
+    const empty = filterRecordPrintsBySameStore(lows(), []);
+    assert.equal(formatRecordPrintLine("low", empty.lows), lowLine);
+
+    const omitted = filterRecordPrintsBySameStore(lows(), null);
+    assert.equal(formatRecordPrintLine("low", omitted.lows), lowLine);
+
+    const noOverlap = filterRecordPrintsBySameStore(lows(), [
+      { slug: "cleveland-oh", sameStore: null },
+    ]);
+    assert.equal(formatRecordPrintLine("low", noOverlap.lows), lowLine);
+  });
+
+  it("keeps a backed high and drops the one same-store moved against", () => {
+    const seattle = weekly([10, 11, 12, 13, 14, 12, 11, 13, 15, 22]);
+    const portland = weekly([10, 11, 12, 13, 14, 12, 11, 13, 15, 18]);
+    const week = seattle[seattle.length - 1].week_of;
+    const printed = findRecordPrintsForWeek(
+      [
+        city("seattle-wa", "Seattle", seattle),
+        city("portland-or", "Portland", portland),
+      ],
+      week,
+    );
+    assert.deepEqual(
+      printed.highs.map((item) => item.name),
+      ["Seattle", "Portland"],
+    );
+
+    const backed = filterRecordPrintsBySameStore(printed, [
+      { slug: "seattle-wa", sameStore: 4.2 },
+      { slug: "portland-or", sameStore: -1.1 },
+    ]);
+    assert.deepEqual(
+      backed.highs.map((item) => item.name),
+      ["Seattle"],
+    );
+    assert.equal(
+      formatRecordPrintLine("high", backed.highs),
+      "Record high: Seattle, $22.00, highest print since tracking began (Dec 2025).",
+    );
   });
 });
 

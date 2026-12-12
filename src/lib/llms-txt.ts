@@ -10,8 +10,10 @@
 import {
   buildTradingRange,
   classifyRecordPrint,
+  filterRecordPrintsBySameStore,
   findRecordPrintsForWeek,
   type RecordCityInput,
+  type SameStoreRecordRead,
   type SnapshotLike,
 } from "./city-readout";
 import { buildRankLadder } from "./rank-ladder";
@@ -221,15 +223,25 @@ export function ranksPriciestFirst(
  * Record high/low set on `weekOf`.
  * findRecordPrintsForWeek applies classifyRecordPrint: strictly past the
  * prior extreme, at least eight earlier weeks, ties omitted.
+ * `sameStore` is that week's buildWeekSameStoreReads. filterRecordPrintsBySameStore
+ * drops a high whose same-store change is not above zero, and a low whose
+ * change is not below zero. Omit the reads and every record stands.
  */
 export function recordDirectionsBySlug(
   cities: readonly RecordCityInput[],
   weekOf: string,
+  sameStore?:
+    | ReadonlyMap<string, SameStoreRecordRead>
+    | Iterable<SameStoreRecordRead>
+    | null,
 ): Map<string, "high" | "low"> {
   const directions = new Map<string, "high" | "low">();
   const week = weekStamp(weekOf);
   if (!week) return directions;
-  const { highs, lows } = findRecordPrintsForWeek(cities, week);
+  const { highs, lows } = filterRecordPrintsBySameStore(
+    findRecordPrintsForWeek(cities, week),
+    sameStore,
+  );
   for (const city of highs) directions.set(city.slug, "high");
   for (const city of lows) directions.set(city.slug, "low");
   return directions;

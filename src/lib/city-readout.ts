@@ -593,6 +593,8 @@ export function findRecordPrints(cities: readonly RecordCityInput[]): {
  * findRecordPrints runs on what's left, so an archived issue never sees a
  * later week. If nobody printed on `weekOf`, the newest week left is earlier
  * and those records are dropped — this issue only reports its own week.
+ * Pass the result through filterRecordPrintsBySameStore before claiming it:
+ * a new extreme can be basket mix while same-store prices went the other way.
  */
 export function findRecordPrintsForWeek(
   cities: readonly RecordCityInput[],
@@ -610,6 +612,77 @@ export function findRecordPrintsForWeek(
   return {
     highs: highs.filter((item) => weekKey(item.weekOf) === week),
     lows: lows.filter((item) => weekKey(item.weekOf) === week),
+  };
+}
+
+/**
+ * Enough of a same-store read to judge a record.
+ * `sameStore` is the average WoW % at restaurants on both tapes.
+ * Null means the week was checked and no spots carried over.
+ */
+export type SameStoreRecordRead = {
+  slug: string;
+  sameStore: number | null;
+};
+
+function isSameStoreReadMap(
+  sameStore:
+    | ReadonlyMap<string, SameStoreRecordRead>
+    | Iterable<SameStoreRecordRead>,
+): sameStore is ReadonlyMap<string, SameStoreRecordRead> {
+  return sameStore instanceof Map;
+}
+
+/**
+ * Keep a record only when same-store data backs its direction.
+ *
+ * Highs stay when that city's same-store WoW change is above zero.
+ * Lows stay when it is below zero. A flat change backs neither. A city
+ * missing from `sameStore`, or present with a null change, keeps its
+ * record — there is no same-store number to contradict it.
+ *
+ * `sameStore` is buildWeekSameStoreReads for the record week, or any
+ * list of those reads. Lookup uses the read's slug, not the map key.
+ * Order from findRecordPrintsForWeek is unchanged.
+ */
+export function filterRecordPrintsBySameStore(
+  records: {
+    highs: readonly CityRecordPrint[];
+    lows: readonly CityRecordPrint[];
+  },
+  sameStore?:
+    | ReadonlyMap<string, SameStoreRecordRead>
+    | Iterable<SameStoreRecordRead>
+    | null,
+): { highs: CityRecordPrint[]; lows: CityRecordPrint[] } {
+  const bySlug = new Map<string, number | null>();
+  const reads: Iterable<SameStoreRecordRead> =
+    sameStore == null
+      ? []
+      : isSameStoreReadMap(sameStore)
+        ? sameStore.values()
+        : sameStore;
+  for (const read of reads) {
+    if (!read || typeof read.slug !== "string" || read.slug.length === 0) {
+      continue;
+    }
+    const change = read.sameStore;
+    bySlug.set(
+      read.slug,
+      typeof change === "number" && Number.isFinite(change) ? change : null,
+    );
+  }
+
+  const keep = (item: CityRecordPrint) => {
+    if (!bySlug.has(item.slug)) return true;
+    const change = bySlug.get(item.slug);
+    if (change == null) return true;
+    return item.direction === "high" ? change > 0 : change < 0;
+  };
+
+  return {
+    highs: records.highs.filter(keep),
+    lows: records.lows.filter(keep),
   };
 }
 
