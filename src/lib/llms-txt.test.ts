@@ -442,6 +442,30 @@ describe("recordDirectionsBySlug", () => {
     assert.equal(recordDirectionsBySlug([city], laterWeek).has("portland"), false);
     assert.equal(recordDirectionsBySlug([city], "nope").size, 0);
   });
+
+  it("drops a record when same-store moved the other way and keeps one it did not", () => {
+    const high = weekly([10, 11, 12, 13, 14, 12, 11, 13, 20]);
+    const low = weekly([14, 13, 12, 15, 13, 12, 16, 13, 9]);
+    const week = high[high.length - 1].week_of;
+    const cities = [
+      { city: { slug: "portland", name: "Portland", state: "OR" }, history: high },
+      { city: { slug: "cleveland", name: "Cleveland", state: "OH" }, history: low },
+    ];
+    const down = new Map([
+      ["portland", { slug: "portland", sameStore: -3.1 }],
+      ["cleveland", { slug: "cleveland", sameStore: -1.2 }],
+    ]);
+    const directions = recordDirectionsBySlug(cities, week, down);
+    assert.equal(directions.has("portland"), false);
+    assert.equal(directions.get("cleveland"), "low");
+
+    const up = [{ slug: "portland", sameStore: 2.4 }];
+    assert.equal(recordDirectionsBySlug(cities, week, up).get("portland"), "high");
+    assert.equal(
+      recordDirectionsBySlug(cities, week).get("portland"),
+      "high",
+    );
+  });
 });
 
 describe("formatCityLlmsLine", () => {

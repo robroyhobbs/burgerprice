@@ -13,7 +13,10 @@ import { EditionNav } from "@/components/edition-nav";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { issueSubscribeSource } from "@/lib/subscribe-copy";
 import { buildWeekSameStoreReads } from "@/lib/same-store";
-import { findRecordPrintsForWeek } from "@/lib/city-readout";
+import {
+  filterRecordPrintsBySameStore,
+  findRecordPrintsForWeek,
+} from "@/lib/city-readout";
 import { buildBoardShakeupForWeek } from "@/lib/rank-ladder";
 import { buildPurchasingPowerBriefForWeek } from "@/lib/newsletter-purchasing-power";
 import { buildMomentumBriefForWeek } from "@/lib/newsletter-momentum";
@@ -124,7 +127,11 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
 
   const weekKey = String(newsletter.week_of).slice(0, 10);
   const shakeup = buildBoardShakeupForWeek(cities, weekKey);
-  const records = findRecordPrintsForWeek(cities, weekKey);
+  const sameStoreReads = buildWeekSameStoreReads(cities, weekKey);
+  const records = filterRecordPrintsBySameStore(
+    findRecordPrintsForWeek(cities, weekKey),
+    sameStoreReads,
+  );
   const purchasingPower = buildPurchasingPowerBriefForWeek(cities, weekKey);
   const momentum = buildMomentumBriefForWeek(cities, weekKey);
   const sinceTracking = buildSinceTrackingBriefForWeek(cities, weekKey);
@@ -143,7 +150,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
     },
   ];
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(crumbs);
-  const sameStore = Object.fromEntries(buildWeekSameStoreReads(cities, weekKey));
+  const sameStore = Object.fromEntries(sameStoreReads);
 
   // editions are sorted newest first; neighbors by week_of key.
   const editionKeys = editions.map((e) => ({

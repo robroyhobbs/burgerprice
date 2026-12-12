@@ -27,7 +27,12 @@ import { Footer } from "@/components/footer";
 import { PrintDelayNotice } from "@/components/print-delay-notice";
 import { getShowdownIndices, parseShowdownPair } from "@/lib/showdown";
 import { buildBoardShakeupForWeek, buildRankMovements } from "@/lib/rank-ladder";
-import { buildRecordWatchFaq, findRecordPrintsForWeek } from "@/lib/city-readout";
+import {
+  buildRecordWatchFaq,
+  filterRecordPrintsBySameStore,
+  findRecordPrintsForWeek,
+} from "@/lib/city-readout";
+import { buildWeekSameStoreReads } from "@/lib/same-store";
 import { newsletterRankShareClause, showdownOgPath } from "@/lib/share";
 import {
   buildFaqPageJsonLd,
@@ -174,7 +179,10 @@ export default async function Home({ searchParams }: HomeProps) {
     nationalCurrent?.week_of ?? data.weekOf ?? "",
   ).slice(0, 10);
   const records = recordWeek
-    ? findRecordPrintsForWeek(data.cities, recordWeek)
+    ? filterRecordPrintsBySameStore(
+        findRecordPrintsForWeek(data.cities, recordWeek),
+        buildWeekSameStoreReads(data.cities, recordWeek),
+      )
     : { highs: [], lows: [] };
 
   // Pick 2 showdown cities: shared pair from the URL when both are valid,

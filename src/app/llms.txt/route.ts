@@ -7,6 +7,7 @@ import {
   likeForLikeNationalChange,
   nationalChartSeries,
 } from "@/lib/national";
+import { buildWeekSameStoreReads } from "@/lib/same-store";
 import {
   formatBiggestMoversLine,
   formatCityLlmsLine,
@@ -27,11 +28,12 @@ const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || "https://burgerprice.com").
  *
  * History comes from the single getAllCities snapshot query (the same bulk
  * read /rankings and /data/bpi.json use). Rank, range, and records are
- * computed from that array. Movers use each city's stored week-over-week
- * change. The national range uses the long-run series: the Founding 10
- * once board sizes differ, otherwise the same averages as the homepage
- * card. A missing print or a short tape drops that
- * clause instead of failing the document.
+ * computed from that array. A record is omitted when that city's same-store
+ * change for the week runs the other way. Movers use each city's stored
+ * week-over-week change. The national range uses the long-run series: the
+ * Founding 10 once board sizes differ, otherwise the same averages as the
+ * homepage card. A missing print or a short tape drops that clause instead
+ * of failing the document.
  */
 export async function GET() {
   const cities = await getAllCities();
@@ -75,7 +77,11 @@ export async function GET() {
   );
   const ranks = ranksPriciestFirst(cities);
   const records = latestWeek
-    ? recordDirectionsBySlug(cities, latestWeek)
+    ? recordDirectionsBySlug(
+        cities,
+        latestWeek,
+        buildWeekSameStoreReads(cities, latestWeek),
+      )
     : new Map<string, "high" | "low">();
 
   const cityLines = cities
