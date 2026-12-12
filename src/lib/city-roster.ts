@@ -478,6 +478,22 @@ export function isRosterCityLive(city: RosterCity, asOf: string): boolean {
 }
 
 /**
+ * Cities the collector should print for `weekOf`: every listed city except a
+ * roster city that is switched off or whose launchWeek is after `weekOf`.
+ * A slug that is not on the roster is kept (the roster never hides it).
+ * Health's expected_cities uses the same rule.
+ */
+export function liveCitiesForWeek<T extends { slug: string }>(
+  cities: readonly T[],
+  weekOf: string,
+): T[] {
+  return cities.filter((city) => {
+    const roster = cityBySlug(city.slug);
+    return roster ? isRosterCityLive(roster, weekOf) : true;
+  });
+}
+
+/**
  * Wage in force for `slug` on `weekDate`.
  * Ignores launch gating — callers that list cities use `isRosterCityLive`.
  * Returns null for an unknown slug, an unparseable date, or a week before

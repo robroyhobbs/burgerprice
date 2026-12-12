@@ -8,6 +8,7 @@ import {
   nationalChartSeries,
 } from "@/lib/national";
 import { buildWeekSameStoreReads } from "@/lib/same-store";
+import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
 import {
   formatBiggestMoversLine,
   formatCityLlmsLine,
@@ -95,6 +96,9 @@ export async function GET() {
         history,
         rank: ranks.get(city.slug) ?? null,
         record: records.get(city.slug) ?? null,
+        newCityPrints: isNewCity(trackedPrintCount(history))
+          ? trackedPrintCount(history)
+          : null,
       }),
     )
     .join("\n");

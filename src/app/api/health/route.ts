@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveDataMode, isDatabaseRequired } from "@/lib/mode";
-import { getIndexFreshness } from "@/lib/week";
+import { getExpectedIndexWeek, getIndexFreshness } from "@/lib/week";
+import { liveCitiesForWeek } from "@/lib/city-roster";
 
 export async function GET() {
   const mode = resolveDataMode();
@@ -13,6 +14,12 @@ export async function GET() {
   let effectiveMode = mode;
   let databaseError: string | undefined;
   let lastCollect: unknown = undefined;
+  // Additive coverage fields for the backup collect (existing fields unchanged).
+  const now = new Date();
+  const expectedWeek = getExpectedIndexWeek(now);
+  let printedCities: number | null = null;
+  let expectedWeekPrintedCities: number | null = null;
+  let expectedCities: number | null = null;
 
   if (mode === "database") {
     try {
@@ -29,6 +36,21 @@ export async function GET() {
       citiesCount = Number(citiesRes.rows[0]?.count ?? 0);
       snapshotsCount = Number(snapshotsRes.rows[0]?.count ?? 0);
       latestWeek = latestRes.rows[0]?.latest_week ?? null;
+      const [printedRes, expectedPrintedRes, slugsRes] = await Promise.all([
+        query<{ count: string }>(
+          `SELECT COUNT(DISTINCT city_id)::text AS count FROM bpi_snapshots
+            WHERE week_of = (SELECT MAX(week_of) FROM bpi_snapshots)`,
+        ),
+        query<{ count: string }>(
+          `SELECT COUNT(DISTINCT city_id)::text AS count FROM bpi_snapshots
+            WHERE week_of = $1::date`,
+          [expectedWeek],
+        ),
+        query<{ slug: string }>(`SELECT slug FROM cities`),
+      ]);
+      printedCities = Number(printedRes.rows[0]?.count ?? 0);
+      expectedWeekPrintedCities = Number(expectedPrintedRes.rows[0]?.count ?? 0);
+      expectedCities = liveCitiesForWeek(slugsRes.rows, expectedWeek).length;
       dbStatus = "connected";
       effectiveMode = "database";
       const { getLastCollectRun } = await import("@/lib/collect-runs");
@@ -80,7 +102,14 @@ export async function GET() {
     snapshots_count: snapshotsCount,
     latest_week: latestWeek,
     // Additive freshness signal for the weekly index; status stays "ok" so existing smoke checks don't flip.
-    ...getIndexFreshness(latestWeek),
+    ...getIndexFreshness(latestWeek, now),
+    // Cities with a snapshot for latest_week / for expected_week, and how many
+    // cities should print for expected_week (roster launchWeek on or before it).
+    ...(printedCities !== null ? { printed_cities: printedCities } : {}),
+    ...(expectedWeekPrintedCities !== null
+      ? { expected_week_printed_cities: expectedWeekPrintedCities }
+      : {}),
+    ...(expectedCities !== null ? { expected_cities: expectedCities } : {}),
     ...(lastCollect !== undefined ? { last_collect: lastCollect } : {}),
     timestamp: new Date().toISOString(),
   });

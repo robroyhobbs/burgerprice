@@ -17,6 +17,7 @@ import {
   type SnapshotLike,
 } from "./city-readout";
 import { buildRankLadder } from "./rank-ladder";
+import { NEW_CITY_PRINTS } from "./city-tenure";
 import type { CityDashboardData } from "./types";
 
 /** YYYY-MM-DD from a week stamp. Null when the value is not a date. */
@@ -336,6 +337,19 @@ export interface LlmsCityLineInput {
   history?: readonly SnapshotLike[] | null;
   rank?: { rank: number; total: number } | null;
   record?: "high" | "low" | null;
+  /**
+   * Tracked print count when the city is still New (the board's New badge,
+   * fewer than 8 prints). A New city gets a "new city" clause instead of a
+   * board rank. Omit or null for an established city.
+   */
+  newCityPrints?: number | null;
+}
+
+/** Same wording family as the New badge: new, how many prints, when it ranks. */
+export function newCityClause(prints: number | null | undefined): string | null {
+  if (prints == null || !Number.isInteger(prints) || prints < 1) return null;
+  const tape = prints === 1 ? "first weekly print" : `${prints} weekly prints so far`;
+  return `new city (${tape}; ranked once it has ${NEW_CITY_PRINTS} weekly prints)`;
 }
 
 /** One city bullet. Rank, range, and record are omitted when unknown. */
@@ -344,8 +358,9 @@ export function formatCityLlmsLine(input: LlmsCityLineInput): string {
   const snapshot = input.snapshot;
   if (!snapshot) return `${head}: no print yet`;
 
+  const isNew = newCityClause(input.newCityPrints);
   const extras = [
-    rankClause(input.rank),
+    isNew ?? rankClause(input.rank),
     formatAllTimeRange(input.history),
     recordClause(input.record),
   ].filter((part): part is string => part != null);

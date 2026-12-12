@@ -19,6 +19,7 @@ import {
   orderCollectCities,
 } from "@/lib/collect-budget";
 import { likeForLikeNationalChange } from "@/lib/national";
+import { liveCitiesForWeek } from "@/lib/city-roster";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -113,6 +114,10 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Roster cities before their launchWeek are not collected (a manual or
+    // early run can't print them into an earlier week).
+    const liveCities = liveCitiesForWeek(cities, weekOf);
+
     const results: Record<string, number> = {};
     const errors: Record<string, string> = {};
     const collectedCities: Array<{
@@ -127,11 +132,11 @@ export async function GET(request: NextRequest) {
     }> = [];
 
     const presence = new Map<string, boolean>();
-    for (const city of cities) {
+    for (const city of liveCities) {
       presence.set(city.id, await store.hasSnapshot(city.id, weekOf));
     }
     const ordered = orderCollectCities(
-      cities,
+      liveCities,
       (city) => presence.get(city.id) === true,
     );
     let budgetStopped = false;
@@ -356,12 +361,12 @@ export async function GET(request: NextRequest) {
     // Return 502 so Cloud Scheduler records a failure (and retries) instead of "Success".
     const landed = collectedCities.length + existing;
     const runStatus =
-      landed === 0 ? "failed" : landed < cities.length ? "partial" : "ok";
+      landed === 0 ? "failed" : landed < liveCities.length ? "partial" : "ok";
 
     await recordCollectRun({
       week_of: weekOf,
       status: runStatus,
-      cities_total: cities.length,
+      cities_total: liveCities.length,
       cities_collected: collectedCities.length,
       cities_existing: existing,
       results,
@@ -369,7 +374,7 @@ export async function GET(request: NextRequest) {
       duration_ms: Date.now() - startedAt,
     });
     console.log(
-      `collect ${weekOf}: ${runStatus} collected=${collectedCities.length} existing=${existing} total=${cities.length} ` +
+      `collect ${weekOf}: ${runStatus} collected=${collectedCities.length} existing=${existing} total=${liveCities.length} ` +
         `results=${JSON.stringify(results)}`,
     );
 
@@ -380,7 +385,7 @@ export async function GET(request: NextRequest) {
       data_mode: store.mode,
       ai_provider: aiProvider,
       cities_collected: collectedCities.length,
-      cities_total: cities.length,
+      cities_total: liveCities.length,
       newsletter_status: newsletterStatus,
       purchasing_power_status: ppStatus,
       results,
