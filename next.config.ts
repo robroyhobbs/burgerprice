@@ -26,14 +26,14 @@ const securityHeaders = [
   {
     key: "Content-Security-Policy",
     // Pragmatic Next.js policy: inline/eval needed unless nonces are wired.
-    // Allows self-hosted next/font, OG/data/blob images, Vercel Analytics.
+    // Allows self-hosted next/font, OG/data/blob images, Google Analytics 4.
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://va.vercel-scripts.com https://vitals.vercel-insights.com",
+      "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
