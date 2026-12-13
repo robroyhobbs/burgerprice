@@ -32,6 +32,9 @@ export function Footer() {
               <Link href="/cities" className="hover:text-ketchup dark:hover:text-mustard transition-colors">
                 All Cities
               </Link>
+              <Link href="/prices" className="hover:text-ketchup dark:hover:text-mustard transition-colors">
+                Chain Prices
+              </Link>
               <Link href="/newsletter" className="hover:text-ketchup dark:hover:text-mustard transition-colors">
                 Weekly Newsletter
               </Link>

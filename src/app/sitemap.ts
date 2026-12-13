@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
-import { getAllCitySlugs } from "@/lib/data";
+import { getAllCities, getAllCitySlugs } from "@/lib/data";
+import { CHAINS } from "@/lib/chain-items";
+import { buildChainSummaries } from "@/lib/chain-prices";
 import { getAllNewsletters } from "@/lib/newsletter-data";
 
 const DEFAULT_BASE = "https://burgerprice.com";
@@ -77,5 +79,34 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Newsletter archive is optional for discovery.
   }
 
-  return [...staticRoutes, ...cityRoutes, ...newsletterRoutes];
+  // Chain price pages exist only for chains with a publishable week, the same
+  // test the pages use, so the sitemap never lists a URL that would 404.
+  let chainRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const cities = await getAllCities();
+    const summaries = buildChainSummaries(
+      CHAINS,
+      cities.map((c) => ({ city: c.city, history: c.history })),
+    );
+    if (summaries.length > 0) {
+      chainRoutes = [
+        {
+          url: `${base}/prices`,
+          lastModified: now,
+          changeFrequency: "weekly" as const,
+          priority: 0.8,
+        },
+        ...summaries.map((s) => ({
+          url: `${base}/prices/${s.chain.slug}`,
+          lastModified: now,
+          changeFrequency: "weekly" as const,
+          priority: 0.8,
+        })),
+      ];
+    }
+  } catch {
+    // Chain pages are optional for discovery.
+  }
+
+  return [...staticRoutes, ...chainRoutes, ...cityRoutes, ...newsletterRoutes];
 }
