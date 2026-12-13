@@ -8,6 +8,8 @@ import {
   nationalChartSeries,
 } from "@/lib/national";
 import { buildWeekSameStoreReads } from "@/lib/same-store";
+import { CHAINS } from "@/lib/chain-items";
+import { buildChainSummaries, formatChainLlmsLine } from "@/lib/chain-prices";
 import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
 import {
   formatBiggestMoversLine,
@@ -103,6 +105,18 @@ export async function GET() {
     )
     .join("\n");
 
+  const chainSummaries = buildChainSummaries(
+    CHAINS,
+    cities.map(({ city, history }) => ({ city, history })),
+  );
+  const chainLines =
+    chainSummaries.length > 0
+      ? [
+          `- [Chain prices](${baseUrl}/prices): one menu item per chain, priced city by city`,
+          ...chainSummaries.map((s) => formatChainLlmsLine(s, baseUrl)),
+        ].join("\n")
+      : "";
+
   const printLines = [
     `Latest print: ${latestWeek ? `week of ${latestWeek}` : "none yet"}. Weeks start on Monday; a new print lands each Monday.`,
   ];
@@ -124,6 +138,7 @@ ${printLines.join("\n")}
 - [About and methodology](${baseUrl}/about): how prices are sampled and weighted, the same-store check, and the FAQ
 - [Weekly newsletter archive](${baseUrl}/newsletter): one issue per weekly print
 - [RSS feed](${baseUrl}/feed.xml): new weekly issues
+${chainLines}
 
 ## Open data
 

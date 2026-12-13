@@ -1,5 +1,6 @@
 "use client";
 
+import { chainForRow } from "@/lib/chain-items";
 import type { CityDashboardData, RawPrice } from "@/lib/types";
 import {
   getRestaurantUrl,
@@ -69,6 +70,33 @@ function inceptionTone(delta: number): string {
 function findWebsite(name: string, prices: RawPrice[]): string | null {
   const match = prices.find((p) => p.restaurant === name && p.website);
   return match?.website ?? null;
+}
+
+/**
+ * Burger name cell. A tracked chain item (Big Mac, ShackBurger) links to its
+ * city-by-city price page; every other burger stays plain text.
+ */
+function ChainBurgerCell({ row }: { row: RawPrice }) {
+  const chain = chainForRow(row);
+  if (!chain) {
+    return (
+      <span className="text-sm text-gray-600 dark:text-gray-300 truncate">
+        {row.burger}
+      </span>
+    );
+  }
+  return (
+    <span className="min-w-0 text-sm text-gray-600 dark:text-gray-300">
+      <span className="block truncate">{row.burger}</span>
+      <Link
+        href={`/prices/${chain.slug}`}
+        title={`Compare ${chain.label} prices across cities`}
+        className="block text-[11px] text-ketchup dark:text-mustard hover:underline whitespace-nowrap"
+      >
+        Compare cities &rarr;
+      </Link>
+    </span>
+  );
 }
 
 export function CityProfile({
@@ -832,9 +860,7 @@ export function CityProfile({
                 >
                   {p.restaurant}
                 </a>
-                <span className="text-sm text-gray-600 dark:text-gray-300 truncate">
-                  {p.burger}
-                </span>
+                <ChainBurgerCell row={p} />
                 <span className="bpi-number text-sm font-bold text-right text-gray-900 dark:text-white">
                   ${p.price.toFixed(2)}
                 </span>

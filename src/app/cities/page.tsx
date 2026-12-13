@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
+import { ChainPriceStrip } from "@/components/chain-price-strip";
+import { CHAINS } from "@/lib/chain-items";
+import { buildChainSummaries } from "@/lib/chain-prices";
 import { likeForLikeNationalChange } from "@/lib/national";
 import { CitiesIndex } from "@/components/cities-index";
 import { Header } from "@/components/header";
@@ -238,6 +241,13 @@ export default async function CitiesPage({
             }
           />
         </Suspense>
+
+        <ChainPriceStrip
+          summaries={buildChainSummaries(
+            CHAINS,
+            cities.map((c) => ({ city: c.city, history: c.history })),
+          )}
+        />
 
         {/* FAQ */}
         <section className="max-w-7xl mx-auto px-6 py-10">

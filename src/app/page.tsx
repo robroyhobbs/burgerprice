@@ -16,6 +16,9 @@ import { BpiExplainer } from "@/components/bpi-explainer";
 import { CityShowdown } from "@/components/city-showdown";
 import { Leaderboard } from "@/components/leaderboard";
 import { BiggestMovers } from "@/components/biggest-movers";
+import { ChainPriceStrip } from "@/components/chain-price-strip";
+import { CHAINS } from "@/lib/chain-items";
+import { buildChainSummaries } from "@/lib/chain-prices";
 import { CandlestickChart } from "@/components/candlestick-chart";
 import { MarketReport } from "@/components/market-report";
 import { IndustryNews } from "@/components/industry-news";
@@ -370,6 +373,12 @@ export default async function Home({ searchParams }: HomeProps) {
         ) : null}
 
         <BiggestMovers cities={data.cities} showFullPageLink />
+        <ChainPriceStrip
+          summaries={buildChainSummaries(
+            CHAINS,
+            data.cities.map((c) => ({ city: c.city, history: c.history })),
+          )}
+        />
         <Leaderboard
           cities={data.cities}
           nationalBpi={
