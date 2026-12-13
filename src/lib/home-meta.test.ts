@@ -185,3 +185,20 @@ describe("homeMetaInputFromNational", () => {
     assert.equal(buildHomeAveragePriceFaq(input), null);
   });
 });
+
+describe("home meta city display names", () => {
+  it("writes DC as Washington, D.C. so it doesn't read as the state", async () => {
+    const { homeMetaInputFromNational, buildHomeMetaDescription } = await import("./home-meta.ts");
+    const input = homeMetaInputFromNational({
+      history: [{ week_of: "2026-12-14", avg_bpi: 14, city_count: 3 }],
+      changePct: 0.4,
+      cities: [
+        { name: "Austin", slug: "austin-tx", bpi: 9.8, weekOf: "2026-12-14" },
+        { name: "Chicago", slug: "chicago-il", bpi: 14.3, weekOf: "2026-12-14" },
+        { name: "Washington", slug: "washington-dc", bpi: 18.2, weekOf: "2026-12-14" },
+      ],
+    });
+    assert.equal(input.priciestCity, "Washington, D.C.");
+    assert.match(buildHomeMetaDescription(input), /Priciest: Washington, D\.C\./);
+  });
+});
