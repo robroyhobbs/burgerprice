@@ -131,6 +131,19 @@ function metaCity(name: string | null | undefined): string | null {
   return short || null;
 }
 
+/**
+ * Bare city names read fine except where the bare name is also a state:
+ * the roster stores DC as "Washington", which would read as Washington
+ * state. shortCityName leaves "Washington, D.C." intact.
+ */
+const DISPLAY_NAME_BY_SLUG: Record<string, string> = {
+  "washington-dc": "Washington, D.C.",
+};
+
+function displayCityName(city: HomeMetaCityPrint): string {
+  return (city.slug && DISPLAY_NAME_BY_SLUG[city.slug]) || city.name;
+}
+
 function weekKey(weekOf: string | null | undefined): string | null {
   const day = String(weekOf ?? "").slice(0, 10);
   return weekParts(day) ? day : null;
@@ -182,6 +195,9 @@ export function homeMetaInputFromNational(opts: {
       ? current.city_count
       : printed.length;
 
+  const cheapest = printed[0];
+  const priciest = printed.length > 0 ? printed[printed.length - 1] : undefined;
+
   return {
     avgBpi: current?.avg_bpi ?? null,
     weekOf: week,
@@ -190,9 +206,8 @@ export function homeMetaInputFromNational(opts: {
         ? opts.changePct
         : null,
     cityCount: countFromPrint,
-    cheapestCity: printed[0]?.name ?? null,
-    priciestCity:
-      printed.length > 0 ? printed[printed.length - 1].name : null,
+    cheapestCity: cheapest ? displayCityName(cheapest) : null,
+    priciestCity: priciest ? displayCityName(priciest) : null,
   };
 }
 
