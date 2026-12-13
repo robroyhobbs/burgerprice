@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { trackNewsletterSignup } from "@/lib/analytics";
 
 const COMPACT_PITCH =
   "Get the Monday print in your inbox. Free, one email a week.";
@@ -39,6 +40,7 @@ export function NewsletterForm({
       return;
     }
     setStatus("loading");
+    trackNewsletterSignup(source);
     try {
       const res = await fetch("/api/subscribe", {
         method: "POST",

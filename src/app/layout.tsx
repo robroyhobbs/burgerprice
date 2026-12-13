@@ -5,7 +5,8 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import "@/styles/globals.css";
-import { Analytics } from "@vercel/analytics/next";
+import { GoogleAnalytics } from "@/components/google-analytics";
+import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 import { ThemeProvider } from "@/components/theme-provider";
 import {
   buildOrganizationJsonLd,
@@ -101,7 +102,9 @@ export default function RootLayout({
           }}
         />
         <ThemeProvider>{children}</ThemeProvider>
-        <Analytics />
+        {GA_MEASUREMENT_ID ? (
+          <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} />
+        ) : null}
       </body>
     </html>
   );

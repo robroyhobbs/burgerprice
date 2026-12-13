@@ -1,5 +1,6 @@
 import type { CityDashboardData, RawPrice } from "@/lib/types";
 import { getRestaurantUrl } from "@/lib/restaurant-utils";
+import { trackedLinkProps } from "@/lib/analytics";
 import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
 import { TrendArrow } from "./ui/trend-arrow";
 import { BurgerSpotlight } from "./burger-spotlight";
@@ -123,6 +124,7 @@ export function BpiCard({ data, isWinner }: BpiCardProps) {
               )}
               target="_blank"
               rel="noopener noreferrer"
+              {...trackedLinkProps("outbound_click", city.name, currentSnapshot.cheapest_restaurant)}
               className="text-gray-400 hover:text-lettuce dark:hover:text-lettuce-light transition-colors underline decoration-dotted underline-offset-2"
             >
               {currentSnapshot.cheapest_restaurant}
@@ -152,6 +154,7 @@ export function BpiCard({ data, isWinner }: BpiCardProps) {
               )}
               target="_blank"
               rel="noopener noreferrer"
+              {...trackedLinkProps("outbound_click", city.name, currentSnapshot.most_expensive_restaurant)}
               className="text-gray-400 hover:text-negative dark:hover:text-red-400 transition-colors underline decoration-dotted underline-offset-2"
             >
               {currentSnapshot.most_expensive_restaurant}

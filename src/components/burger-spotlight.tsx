@@ -3,6 +3,7 @@ import type {
   RawPrice,
 } from "@/lib/types";
 import { getRestaurantUrl } from "@/lib/restaurant-utils";
+import { trackedLinkProps } from "@/lib/analytics";
 
 interface BurgerSpotlightProps {
   spotlight: BurgerSpotlightType | null;
@@ -53,6 +54,11 @@ export function BurgerSpotlight({
                 href={restaurantUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                {...trackedLinkProps(
+                  "outbound_click",
+                  cityName ?? "",
+                  spotlight.restaurant_name,
+                )}
                 className="text-gray-400 hover:text-mustard dark:hover:text-mustard-light transition-colors underline decoration-dotted underline-offset-2"
               >
                 {spotlight.restaurant_name}
