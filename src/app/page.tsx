@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import {
   getDashboardData,
   getFoundingNationalBpiHistory,
@@ -42,7 +43,35 @@ import {
   buildHomePageJsonLd,
   buildShowdownFaqItems,
 } from "@/lib/json-ld";
+import {
+  buildHomeAveragePriceFaq,
+  buildHomeMetaDescription,
+  buildHomeMetaTitle,
+  homeMetaInputFromNational,
+} from "@/lib/home-meta";
+import type { DashboardData } from "@/lib/types";
 import type { Metadata } from "next";
+
+const loadHomeDashboard = cache(getDashboardData);
+
+/** Same national print the card and /llms.txt already use. */
+function nationalHomeMeta(data: DashboardData) {
+  return homeMetaInputFromNational({
+    history: getNationalBpiHistory(data.cities),
+    changePct: likeForLikeNationalChange(
+      data.cities.map((city) => ({
+        slug: city.city.slug,
+        history: city.history,
+      })),
+    ),
+    cities: data.cities.map((city) => ({
+      name: city.city.name,
+      slug: city.city.slug,
+      bpi: city.currentSnapshot?.bpi_score ?? null,
+      weekOf: city.currentSnapshot?.week_of ?? null,
+    })),
+  });
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;
@@ -72,9 +101,16 @@ export async function generateMetadata({
     // Explicit images required: a bare openGraph override drops layout images,
     // which left the live homepage without og:image (hurts FB/iMessage/LinkedIn shares).
     const ogImage = "/api/og";
+    const homeMeta = nationalHomeMeta(await loadHomeDashboard());
+    const title = buildHomeMetaTitle(homeMeta);
+    const description = buildHomeMetaDescription(homeMeta);
     return {
+      title: { absolute: title },
+      description,
       alternates: { canonical },
       openGraph: {
+        title,
+        description,
         url: canonical,
         images: [
           {
@@ -87,6 +123,8 @@ export async function generateMetadata({
       },
       twitter: {
         card: "summary_large_image",
+        title,
+        description,
         images: [ogImage],
       },
     };
@@ -137,7 +175,7 @@ export default async function Home({ searchParams }: HomeProps) {
   );
 
   const [data, purchasingPower] = await Promise.all([
-    getDashboardData(),
+    loadHomeDashboard(),
     getPurchasingPower(),
   ]);
   const nationalHistory = getNationalBpiHistory(data.cities);
@@ -242,9 +280,12 @@ export default async function Home({ searchParams }: HomeProps) {
       : [];
   const recordFaq =
     showdownFaqItems.length > 0 ? buildRecordWatchFaq(records) : null;
-  const homeFaqItems = recordFaq
-    ? [...showdownFaqItems, recordFaq]
-    : showdownFaqItems;
+  const averagePriceFaq = buildHomeAveragePriceFaq(nationalHomeMeta(data));
+  const homeFaqItems = [
+    ...(averagePriceFaq ? [averagePriceFaq] : []),
+    ...showdownFaqItems,
+    ...(recordFaq ? [recordFaq] : []),
+  ];
   const showdownFaqJsonLd =
     homeFaqItems.length > 0 ? buildFaqPageJsonLd(homeFaqItems) : null;
 
