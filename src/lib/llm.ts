@@ -62,6 +62,7 @@ export async function callJsonLlm(
 
   // Primary still rate-limited after backoff: try the configured Vertex
   // fallbacks (e.g. same model on a regional endpoint, then an older model).
+  const fallbackNotes: string[] = [];
   if (provider === "gemini" && isRateLimitError(lastErr)) {
     for (const target of parseGeminiFallbacks(process.env.GEMINI_FALLBACK_TARGETS)) {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -73,6 +74,10 @@ export async function callJsonLlm(
             return text;
           }
         } catch (err) {
+          const status = /API error (\d{3})/.exec(String(err instanceof Error ? err.message : err))?.[1] ?? "err";
+          if (attempt === 1 || !isTransientLlmError(err)) {
+            fallbackNotes.push(`${target.model}@${target.location} ${status}`);
+          }
           if (!isTransientLlmError(err)) break;
           console.warn(
             `LLM fallback ${target.model}@${target.location} failed: ${String(err instanceof Error ? err.message : err).slice(0, 120)}`,
@@ -81,6 +86,11 @@ export async function callJsonLlm(
         if (attempt === 0) await new Promise((r) => setTimeout(r, llmRetryDelayMs(0, true)));
       }
     }
+  }
+  if (fallbackNotes.length > 0) {
+    // Lead with the fallback outcomes: collect truncates errors to 300 chars.
+    const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
+    throw new Error(`[fallbacks: ${fallbackNotes.join(", ")}] ${msg}`);
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
