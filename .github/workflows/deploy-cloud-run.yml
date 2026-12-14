@@ -110,6 +110,7 @@ jobs:
             GOOGLE_CLOUD_PROJECT=gen-lang-client-0405402450
             GOOGLE_CLOUD_LOCATION=global
             GEMINI_MODEL=gemini-3.7-flash
+            GEMINI_FALLBACK_TARGETS=gemini-3.7-flash@us-central1;gemini-2.5-flash@global
             NEWSLETTER_SEND_ENABLED=${{ steps.nl.outputs.send_enabled }}
             NEWSLETTER_POSTAL_ADDRESS=${{ steps.nl.outputs.postal }}
             NEWSLETTER_FROM=${{ steps.nl.outputs.from }}

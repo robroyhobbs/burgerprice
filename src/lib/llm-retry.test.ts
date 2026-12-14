@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LLM_MAX_ATTEMPTS, isRateLimitError, llmRetryDelayMs } from "./llm.ts";
+import { LLM_MAX_ATTEMPTS, isRateLimitError, llmRetryDelayMs, parseGeminiFallbacks } from "./llm.ts";
 import { COLLECT_TIME_BUDGET_MS, shouldRunRetryPass } from "./collect-budget.ts";
 
 describe("Gemini 429 backoff", () => {
@@ -27,5 +27,15 @@ describe("Gemini 429 backoff", () => {
     assert.equal(shouldRunRetryPass(200_000, 2), true);
     assert.equal(shouldRunRetryPass(COLLECT_TIME_BUDGET_MS - 60_000, 1), false);
     assert.equal(shouldRunRetryPass(100_000, 0), false);
+  });
+  it("parses fallback targets from the deploy env (; separated)", () => {
+    assert.deepEqual(parseGeminiFallbacks("gemini-3.7-flash@us-central1;gemini-2.5-flash@global"), [
+      { model: "gemini-3.7-flash", location: "us-central1" },
+      { model: "gemini-2.5-flash", location: "global" },
+    ]);
+    assert.deepEqual(parseGeminiFallbacks("gemini-2.5-flash"), [{ model: "gemini-2.5-flash", location: "global" }]);
+    assert.deepEqual(parseGeminiFallbacks(""), []);
+    assert.deepEqual(parseGeminiFallbacks(undefined), []);
+    assert.deepEqual(parseGeminiFallbacks("bad model@x/y"), []);
   });
 });
