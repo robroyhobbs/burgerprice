@@ -47,3 +47,29 @@ export function nextCollectAction(
   if (alreadyStopped || elapsedMs >= budgetMs) return "failed";
   return "start";
 }
+
+/** Pause between cities so 20 cities don't burst the Vertex per-minute quota. */
+export const COLLECT_CITY_SPACING_MS = 3_000;
+
+/** Cooldown before retrying rate-limited cities (crosses a quota minute). */
+export const COLLECT_RETRY_COOLDOWN_MS = 45_000;
+
+/** Rough worst case for one city on the retry pass (research + spotlight). */
+export const COLLECT_RETRY_CITY_ESTIMATE_MS = 60_000;
+
+/**
+ * Run the rate-limit retry pass only if the cooldown plus at least one city
+ * fits in the remaining budget. Remaining cities are still budget-checked
+ * one by one.
+ */
+export function shouldRunRetryPass(
+  elapsedMs: number,
+  rateLimitedCount: number,
+  budgetMs = COLLECT_TIME_BUDGET_MS,
+): boolean {
+  if (rateLimitedCount <= 0) return false;
+  return (
+    elapsedMs + COLLECT_RETRY_COOLDOWN_MS + COLLECT_RETRY_CITY_ESTIMATE_MS <=
+    budgetMs
+  );
+}

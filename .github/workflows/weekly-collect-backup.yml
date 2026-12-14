@@ -109,7 +109,7 @@ jobs:
           python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("regen=" + ("true" if d["run"] else "false")); print("week=" + (d["week"] or ""))' "${REGEN}" >> "${GITHUB_OUTPUT}"
           VERIFY="$(node scripts/backup-decision.mjs verify /tmp/health-after.json)"
           echo "verify: ${VERIFY}"
-          python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["ok"] else "week still not fully printed: " + ",".join(d["reasons"]))' "${VERIFY}"
+          python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("ok=" + ("true" if d["ok"] else "false")); print("reasons=" + ",".join(d["reasons"]))' "${VERIFY}" >> "${GITHUB_OUTPUT}"
 
       # The week was split across runs, so the edition was generated from a subset.
       # Rebuild edition + market report from every city. Never sends email; on
@@ -137,3 +137,12 @@ jobs:
             echo "::warning::Edition regenerate for ${WEEK} returned ${HTTP}; the existing edition was kept."
             exit 1
           fi
+
+      # Fail the run (so it shows red) only after regenerate had its chance.
+      - name: Fail if week still incomplete
+        if: steps.fresh.outputs.stale == 'true' && steps.verify.outputs.ok != 'true'
+        env:
+          REASONS: ${{ steps.verify.outputs.reasons }}
+        run: |
+          echo "::error::Week still not fully printed: ${REASONS}"
+          exit 1

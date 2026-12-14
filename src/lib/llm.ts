@@ -42,9 +42,11 @@ export async function callJsonLlm(
       ? callGeminiJson(systemPrompt, userPrompt)
       : callDeepSeekJson(systemPrompt, userPrompt);
 
-  // One retry with backoff on transient failures (429 / 5xx / network / empty body).
+  // Retry transient failures (429 / 5xx / network / empty body). Vertex 429s
+  // are per-minute quota, so back off exponentially with jitter long enough to
+  // cross into the next quota window instead of hammering it.
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < LLM_MAX_ATTEMPTS; attempt++) {
     try {
       const text = stripJsonFences(await call());
       if (text) return text;
@@ -53,9 +55,35 @@ export async function callJsonLlm(
       lastErr = err;
       if (!isTransientLlmError(err)) throw err;
     }
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 2000 * (attempt + 1) ** 2));
+    if (attempt < LLM_MAX_ATTEMPTS - 1) {
+      await new Promise((r) => setTimeout(r, llmRetryDelayMs(attempt, isRateLimitError(lastErr))));
+    }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+}
+
+export const LLM_MAX_ATTEMPTS = 4;
+
+/** True for quota / rate-limit failures (HTTP 429, RESOURCE_EXHAUSTED). */
+export function isRateLimitError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /API error 429\b|RESOURCE_EXHAUSTED/.test(msg);
+}
+
+/**
+ * Delay before retry number `attempt + 1`. Rate limits: 8s, 16s, 30s (cap)
+ * plus up to 50% jitter, so retries land in a fresh per-minute
+ * window. Other transient errors: 2s, 4s, 8s plus jitter.
+ */
+export function llmRetryDelayMs(
+  attempt: number,
+  rateLimited: boolean,
+  random: () => number = Math.random,
+): number {
+  const base = rateLimited ? 8_000 : 2_000;
+  const cap = rateLimited ? 30_000 : 10_000;
+  const exp = Math.min(cap, base * 2 ** attempt);
+  return Math.round(exp + exp * 0.5 * random());
 }
 
 function isTransientLlmError(err: unknown): boolean {

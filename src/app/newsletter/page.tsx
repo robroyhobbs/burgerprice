@@ -187,10 +187,12 @@ export default async function NewsletterPage() {
     );
   }
 
-  // Past editions = all except the latest
-  const pastEditions = allEditions.filter(
-    (e) => e.week_of !== latest.week_of,
-  );
+  // The archive lists every edition, including the featured latest one, so
+  // the current week always has a permalink here (search engines and readers
+  // otherwise only saw editions up to last week).
+  const archiveEditions = allEditions.some((e) => e.week_of === latest.week_of)
+    ? allEditions
+    : [{ week_of: latest.week_of, headline: latest.headline }, ...allEditions];
 
   const shareUrl = newsletterShareUrl(latest.week_of);
   const weekKey = String(latest.week_of).slice(0, 10);
@@ -254,13 +256,13 @@ export default async function NewsletterPage() {
           </div>
 
           {/* Archive */}
-          {pastEditions.length > 0 && (
+          {archiveEditions.length > 0 && (
             <div className="max-w-4xl mx-auto mt-12">
               <h2 className="text-[11px] text-green-500/60 font-mono font-bold uppercase tracking-[0.2em] mb-4">
-                Past Editions
+                All Editions
               </h2>
               <div className="bg-[#0d0d1a] border border-[#1a3a1a] rounded-2xl divide-y divide-[#1a3a1a]">
-                {pastEditions.map((edition) => (
+                {archiveEditions.map((edition) => (
                   <Link
                     key={edition.week_of}
                     href={`/newsletter/${edition.week_of}`}
@@ -276,6 +278,11 @@ export default async function NewsletterPage() {
                             day: "numeric",
                             year: "numeric",
                           })}
+                          {edition.week_of === latest.week_of && (
+                            <span className="ml-2 text-green-400 font-bold uppercase tracking-wider">
+                              Latest
+                            </span>
+                          )}
                         </span>
                         <h3 className="text-sm text-gray-300 group-hover:text-green-400 transition-colors mt-0.5">
                           {edition.headline}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TickerTape } from "./ui/ticker-tape";
 import { useTheme } from "./theme-provider";
 import type { CityDashboardData } from "@/lib/types";
+import { headerCoverage } from "@/lib/header-coverage";
 
 interface HeaderProps {
   cities: CityDashboardData[];
@@ -12,12 +13,13 @@ interface HeaderProps {
 export function Header({ cities }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
 
-  const latestWeek = cities[0]?.currentSnapshot?.week_of;
+  // Partial week: count and tick only cities printed in the latest week.
+  const { latestWeek, printed } = headerCoverage(cities);
   const weekLabel = latestWeek
     ? `Week of ${new Date(latestWeek + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
     : "";
 
-  const tickerItems = cities.flatMap((c) => [
+  const tickerItems = printed.flatMap((c) => [
     {
       label: `${c.city.name} BPI`,
       value: c.currentSnapshot
@@ -55,7 +57,7 @@ export function Header({ cities }: HeaderProps) {
                 BURGER PRICE INDEX
               </h1>
               <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5 tracking-wide">
-                Est. 2026 &middot; {cities.length} US Cities
+                Est. 2026 &middot; {printed.length} US Cities
                 {weekLabel ? (
                   <>
                     {" "}
