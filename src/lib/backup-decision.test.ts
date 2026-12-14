@@ -36,7 +36,12 @@ describe("backup collect decision", () => {
 
   it("still fires on stale index or failed cities", () => {
     assert.ok(needsBackup(h({ index_fresh: false })).reasons.includes("index_stale"));
-    assert.ok(needsBackup(h({}, { failed_cities: 1 })).reasons.includes("last_collect_failed_cities"));
+    const noCounts = { index_fresh: true, expected_week: "2026-12-14", last_collect: { week_of: "2026-12-14", failed_cities: 1 } };
+    assert.ok(needsBackup(noCounts).reasons.includes("last_collect_failed_cities"));
+  });
+
+  it("a complete printed count wins over a failed city in the last run (Dec 14: Seattle printed, spotlight 429'd)", () => {
+    assert.equal(verifyAfter(h({}, { failed_cities: 1, status: "partial" })).ok, true);
   });
 
   it("works against an older health without the new fields", () => {
@@ -72,8 +77,11 @@ describe("regenerate after a split week", () => {
   it("does not when one run printed everything", () => {
     assert.equal(shouldRegenerate(collect(20, 0), base).run, false);
   });
-  it("does not when the backup only found existing cities", () => {
-    assert.equal(shouldRegenerate(collect(0, 20), base).run, false);
+  it("regenerates when an earlier run completed the week (edition may be missing)", () => {
+    assert.equal(shouldRegenerate(collect(0, 20), base).run, true);
+  });
+  it("regenerates when the backup fills the last city", () => {
+    assert.equal(shouldRegenerate(collect(1, 19), base).run, true);
   });
   it("does not while the week is still incomplete", () => {
     assert.equal(shouldRegenerate(collect(5, 11), h({ expected_week_printed_cities: 16 })).run, false);

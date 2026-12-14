@@ -9,14 +9,18 @@ import {
   generateNewsletter,
 } from "@/lib/deepseek";
 import { createCollectStore } from "@/lib/collect-store";
-import { resolveLlmProvider } from "@/lib/llm";
+import { isRateLimitError, resolveLlmProvider } from "@/lib/llm";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { recordCollectRun } from "@/lib/collect-runs";
 import { burgersPerHour } from "@/lib/purchasing-power-rank";
 import {
   COLLECT_BUDGET_ERROR,
+  COLLECT_CITY_SPACING_MS,
+  COLLECT_RETRY_COOLDOWN_MS,
+  COLLECT_TIME_BUDGET_MS,
   nextCollectAction,
   orderCollectCities,
+  shouldRunRetryPass,
 } from "@/lib/collect-budget";
 import { likeForLikeNationalChange } from "@/lib/national";
 import { liveCitiesForWeek } from "@/lib/city-roster";
@@ -141,30 +145,14 @@ export async function GET(request: NextRequest) {
     );
     let budgetStopped = false;
 
-    for (const city of ordered) {
+    const collectCity = async (city: (typeof ordered)[number]) => {
       try {
-        const action = nextCollectAction(
-          presence.get(city.id) === true,
-          Date.now() - startedAt,
-          budgetStopped,
-        );
-        if (action === "existing") {
-          results[city.slug] = -1; // Already exists
-          continue;
-        }
-        if (action === "failed") {
-          budgetStopped = true;
-          results[city.slug] = -2;
-          errors[city.slug] = COLLECT_BUDGET_ERROR;
-          continue;
-        }
-
         const prices = await researchBurgerPrices(city.name, city.state);
         if (prices.length === 0) {
           results[city.slug] = 0; // No prices returned
           errors[city.slug] = "LLM returned no usable prices";
           console.error(`collect ${weekOf} ${city.slug}: no usable prices`);
-          continue;
+          return;
         }
 
         const bpiScore = calculateBpi(prices);
@@ -189,19 +177,26 @@ export async function GET(request: NextRequest) {
           raw_prices: prices,
         });
 
-        const spotlight = await generateSpotlight(
-          city.name,
-          city.state,
-          prices,
-        );
-        await store.insertSpotlight({
-          city_id: city.id,
-          week_of: weekOf,
-          restaurant_name: spotlight.restaurantName,
-          burger_name: spotlight.burgerName,
-          price: spotlight.price,
-          description: spotlight.description,
-        });
+        // The snapshot is the print. A spotlight failure (often a 429 right
+        // after the research call) must not mark a printed city as failed.
+        try {
+          const spotlight = await generateSpotlight(
+            city.name,
+            city.state,
+            prices,
+          );
+          await store.insertSpotlight({
+            city_id: city.id,
+            week_of: weekOf,
+            restaurant_name: spotlight.restaurantName,
+            burger_name: spotlight.burgerName,
+            price: spotlight.price,
+            description: spotlight.description,
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error(`collect ${weekOf} ${city.slug} spotlight skipped: ${msg.slice(0, 300)}`);
+        }
 
         results[city.slug] = bpiScore;
         collectedCities.push({
@@ -221,13 +216,56 @@ export async function GET(request: NextRequest) {
           },
         });
 
+        delete errors[city.slug];
         revalidatePath(`/cities/${city.slug}`);
-        await sleep(500);
       } catch (err) {
         results[city.slug] = -2; // Error
         const msg = err instanceof Error ? err.message : String(err);
         errors[city.slug] = msg.slice(0, 300);
         console.error(`collect ${weekOf} ${city.slug} failed: ${msg.slice(0, 1000)}`);
+      }
+    };
+
+    let started = 0;
+    for (const city of ordered) {
+      const action = nextCollectAction(
+        presence.get(city.id) === true,
+        Date.now() - startedAt,
+        budgetStopped,
+      );
+      if (action === "existing") {
+        results[city.slug] = -1; // Already exists
+        continue;
+      }
+      if (action === "failed") {
+        budgetStopped = true;
+        results[city.slug] = -2;
+        errors[city.slug] = COLLECT_BUDGET_ERROR;
+        continue;
+      }
+      // Space Vertex calls out so a 20-city run stays under the per-minute quota.
+      if (started > 0) await sleep(COLLECT_CITY_SPACING_MS);
+      started++;
+      await collectCity(city);
+    }
+
+    // Second pass: cities that hit the quota get one more try after a cooldown
+    // that crosses into a new per-minute window, if the budget allows.
+    const rateLimited = ordered.filter(
+      (city) => results[city.slug] === -2 && isRateLimitError(errors[city.slug]),
+    );
+    if (
+      rateLimited.length > 0 &&
+      shouldRunRetryPass(Date.now() - startedAt, rateLimited.length)
+    ) {
+      console.log(
+        `collect ${weekOf}: retrying ${rateLimited.length} rate-limited cities after cooldown`,
+      );
+      await sleep(COLLECT_RETRY_COOLDOWN_MS);
+      for (const [i, city] of rateLimited.entries()) {
+        if (Date.now() - startedAt >= COLLECT_TIME_BUDGET_MS) break;
+        if (i > 0) await sleep(COLLECT_CITY_SPACING_MS);
+        await collectCity(city);
       }
     }
 
