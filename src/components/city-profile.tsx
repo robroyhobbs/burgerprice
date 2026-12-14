@@ -38,6 +38,10 @@ import { isNewCity, trackedPrintCount } from "@/lib/city-tenure";
 import { NewCityBadge } from "./new-city-badge";
 import { NewsletterForm } from "./newsletter-form";
 import { citySubscribeSource } from "@/lib/subscribe-copy";
+import {
+  buildCityCostSentence,
+  type CityCostSentence,
+} from "@/lib/city-meta";
 
 export interface PeerCity {
   name: string;
@@ -65,6 +69,35 @@ function inceptionTone(delta: number): string {
   if (delta > 0) return "text-negative dark:text-red-400";
   if (delta < 0) return "text-lettuce dark:text-lettuce-light";
   return "text-gray-500";
+}
+
+function CityCostAnswer({ sentence }: { sentence: CityCostSentence | null }) {
+  if (!sentence) return null;
+  return (
+    <section
+      aria-labelledby="city-burger-cost"
+      className="mt-8 max-w-3xl border-l-2 border-ketchup pl-4 dark:border-mustard"
+    >
+      <h2
+        id="city-burger-cost"
+        className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-ketchup dark:text-mustard"
+      >
+        {`How much is a burger in ${sentence.city}?`}
+      </h2>
+      <p className="text-base leading-relaxed text-gray-800 dark:text-gray-200">
+        {sentence.beforeRank}
+        {sentence.rankLabel ? (
+          <Link
+            href="/rankings"
+            className="text-ketchup hover:underline dark:text-mustard"
+          >
+            {sentence.rankLabel}
+          </Link>
+        ) : null}
+        {sentence.afterRank}
+      </p>
+    </section>
+  );
 }
 
 function findWebsite(name: string, prices: RawPrice[]): string | null {
@@ -223,6 +256,20 @@ export function CityProfile({
             )}
           </div>
         </div>
+
+        <CityCostAnswer
+          sentence={buildCityCostSentence({
+            name: city.name,
+            slug: city.slug,
+            bpi,
+            changePct: change,
+            weekOf: currentSnapshot?.week_of ?? null,
+            cheapestPrice: currentSnapshot?.cheapest_price ?? null,
+            cheapestRestaurant: currentSnapshot?.cheapest_restaurant ?? null,
+            rank,
+            printedCities: totalCities,
+          })}
+        />
       </div>
 
       <ShareStrip

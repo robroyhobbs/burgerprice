@@ -1,6 +1,12 @@
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { getCityBySlug, getAllCities, getAllCitySlugs } from "@/lib/data";
+import {
+  buildCityMetaDescription,
+  buildCityMetaTitle,
+  type CityMetaInput,
+} from "@/lib/city-meta";
 import {
   buildCityBreadcrumbJsonLd,
   buildCityFaqItems,
@@ -31,26 +37,23 @@ interface CityPageProps {
   params: Promise<{ slug: string }>;
 }
 
+const loadCity = cache(getCityBySlug);
+const loadCities = cache(getAllCities);
+
 export async function generateMetadata({ params }: CityPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const data = await getCityBySlug(slug);
+  const [data, allCities] = await Promise.all([loadCity(slug), loadCities()]);
   if (!data) return { title: "City Not Found | Burger Price Index" };
 
-  const bpi = data.currentSnapshot?.bpi_score;
-  const change = data.currentSnapshot?.change_pct;
-  const changeText =
-    change == null
-      ? ""
-      : ` (${change > 0 ? "+" : ""}${change.toFixed(1)}% WoW)`;
-  const title = `${data.city.name}, ${data.city.state} | Burger Price Index`;
-  const description = `Burger Price Index for ${data.city.name}: ${
-    bpi ? `$${bpi.toFixed(2)}${changeText}` : "collecting data"
-  }. See restaurant prices, trends, and national comparison.`;
+  const standing = rankAmongPrinted(allCities, data.city.slug);
+  const meta = cityMetaInput(data, standing);
+  const title = buildCityMetaTitle(meta);
+  const description = buildCityMetaDescription(meta);
   const ogImage = `/api/og?city=${data.city.slug}`;
   const canonical = `${getSiteBaseUrl()}/cities/${data.city.slug}`;
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical },
     openGraph: {
@@ -88,15 +91,14 @@ export default async function CityPage({ params }: CityPageProps) {
     notFound();
   }
 
-  const cityData = await getCityBySlug(slug);
+  const [cityData, allCities] = await Promise.all([loadCity(slug), loadCities()]);
   if (!cityData) {
     notFound();
   }
-
-  // Get all cities for national average calculation
-  const allCities = await getAllCities();
   const nationalAvg = calculateNationalAverage(allCities);
-  const rank = calculateRank(allCities, cityData.city.slug);
+  const standing = rankAmongPrinted(allCities, cityData.city.slug);
+  const rank = standing.rank;
+  const printedCities = standing.total;
   const rankLadder = buildRankLadder(allCities, cityData.city.slug);
   const rankHistoryLine = buildRankHistoryLine(allCities, cityData.city.slug);
   const peerCities = findPeerCities(allCities, cityData.city.slug, 2);
@@ -111,7 +113,10 @@ export default async function CityPage({ params }: CityPageProps) {
     ),
     cityData.city.slug,
   );
-  const webpageJsonLd = buildCityPageJsonLd(cityData);
+  const webpageJsonLd = buildCityPageJsonLd(cityData, {
+    rank,
+    printedCities,
+  });
   const breadcrumbJsonLd = buildCityBreadcrumbJsonLd({
     name: cityData.city.name,
     state: cityData.city.state,
@@ -137,7 +142,7 @@ export default async function CityPage({ params }: CityPageProps) {
     changePct: snap?.change_pct ?? null,
     weekOf: snap?.week_of ?? null,
     rank,
-    totalCities: allCities.length,
+    totalCities: printedCities,
     nationalAvg,
     cheapestRestaurant: snap?.cheapest_restaurant ?? null,
     cheapestPrice: snap?.cheapest_price ?? null,
@@ -172,7 +177,7 @@ export default async function CityPage({ params }: CityPageProps) {
           data={cityData}
           nationalAvg={nationalAvg}
           rank={rank}
-          totalCities={allCities.length}
+          totalCities={printedCities}
           peerCities={peerCities}
           tierStandings={tierStandings}
           rankLadder={rankLadder}
@@ -324,9 +329,36 @@ function calculateNationalAverage(cities: Awaited<ReturnType<typeof getAllCities
   return Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) / 100;
 }
 
-function calculateRank(cities: Awaited<ReturnType<typeof getAllCities>>, slug: string): number {
+function rankAmongPrinted(
+  cities: Awaited<ReturnType<typeof getAllCities>>,
+  slug: string,
+): { rank: number; total: number } {
   const ranked = cities
     .filter((c) => c.currentSnapshot)
-    .sort((a, b) => (b.currentSnapshot?.bpi_score ?? 0) - (a.currentSnapshot?.bpi_score ?? 0));
-  return ranked.findIndex((c) => c.city.slug === slug) + 1;
+    .sort(
+      (a, b) =>
+        (b.currentSnapshot?.bpi_score ?? 0) - (a.currentSnapshot?.bpi_score ?? 0),
+    );
+  return {
+    rank: ranked.findIndex((c) => c.city.slug === slug) + 1,
+    total: ranked.length,
+  };
+}
+
+function cityMetaInput(
+  data: NonNullable<Awaited<ReturnType<typeof getCityBySlug>>>,
+  standing: { rank: number; total: number },
+): CityMetaInput {
+  const snap = data.currentSnapshot;
+  return {
+    name: data.city.name,
+    slug: data.city.slug,
+    bpi: snap?.bpi_score ?? null,
+    changePct: snap?.change_pct ?? null,
+    weekOf: snap?.week_of ?? null,
+    cheapestPrice: snap?.cheapest_price ?? null,
+    cheapestRestaurant: snap?.cheapest_restaurant || null,
+    rank: standing.rank,
+    printedCities: standing.total,
+  };
 }
