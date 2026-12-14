@@ -1,5 +1,11 @@
 import type { CityDashboardData } from "./types";
 import {
+  buildCityBurgerCostFaq,
+  buildCityMetaDescription,
+  buildCityMetaTitle,
+  type CityMetaInput,
+} from "./city-meta";
+import {
   buildCityInceptionFaq,
   buildCityMomentumFaq,
   buildCityRecordFaqAnswer,
@@ -17,27 +23,52 @@ export function getSiteBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_BASE_URL || DEFAULT_BASE).replace(/\/$/, "");
 }
 
+export interface CityPageRankContext {
+  /** 1-based rank among printed cities, highest BPI first. */
+  rank: number;
+  /** Printed cities in that ranking. */
+  printedCities: number;
+}
+
+/**
+ * Same print the city page title, description, and answer box use.
+ */
+function cityMetaInput(
+  data: CityDashboardData,
+  rankContext?: CityPageRankContext | null,
+): CityMetaInput {
+  const snap = data.currentSnapshot;
+  return {
+    name: data.city.name,
+    slug: data.city.slug,
+    bpi: snap?.bpi_score ?? null,
+    changePct: snap?.change_pct ?? null,
+    weekOf: snap?.week_of ?? null,
+    cheapestPrice: snap?.cheapest_price ?? null,
+    cheapestRestaurant: snap?.cheapest_restaurant ?? null,
+    rank: rankContext?.rank ?? null,
+    printedCities: rankContext?.printedCities ?? null,
+  };
+}
+
 /**
  * Build Schema.org JSON-LD for a city BPI profile page.
  * WebPage + about Place/City + mainEntity Dataset (factual fields only).
  * Dataset includes license (CC BY 4.0) for GSC / Schema.org Dataset guidance.
+ * Name and description match the search title and snippet.
  */
-export function buildCityPageJsonLd(data: CityDashboardData): Record<string, unknown> {
+export function buildCityPageJsonLd(
+  data: CityDashboardData,
+  rankContext?: CityPageRankContext | null,
+): Record<string, unknown> {
   const base = getSiteBaseUrl();
   const { city, currentSnapshot } = data;
   const url = `${base}/cities/${city.slug}`;
   const weekOf = currentSnapshot?.week_of ?? undefined;
   const bpi = currentSnapshot?.bpi_score;
-  const change = currentSnapshot?.change_pct;
-
-  const changeText =
-    change == null
-      ? ""
-      : ` (${change > 0 ? "+" : ""}${change.toFixed(1)}% WoW)`;
-  const name = `${city.name}, ${city.state} | Burger Price Index`;
-  const description = `Burger Price Index for ${city.name}: ${
-    bpi != null ? `$${bpi.toFixed(2)}${changeText}` : "collecting data"
-  }. See restaurant prices, trends, and national comparison.`;
+  const meta = cityMetaInput(data, rankContext);
+  const name = buildCityMetaTitle(meta);
+  const description = buildCityMetaDescription(meta);
 
   const place: Record<string, unknown> = {
     "@type": "City",
@@ -299,6 +330,21 @@ export function buildCityFaqItems(ctx: CityFaqContext): FaqItem[] {
       q: `Where can I compare ${ctx.name} to other cities?`,
       a: "Hit /cities for the card grid with search and Near Me, or /rankings for the weekly leaderboard. Methodology and weighting live on /about.",
     });
+  }
+
+  const costFaq = buildCityBurgerCostFaq({
+    name: ctx.name,
+    slug: ctx.slug,
+    bpi: ctx.bpi,
+    changePct: ctx.changePct,
+    weekOf: ctx.weekOf,
+    cheapestPrice: ctx.cheapestPrice,
+    cheapestRestaurant: ctx.cheapestRestaurant,
+    rank: ctx.rank,
+    printedCities: ctx.totalCities,
+  });
+  if (costFaq && !items.some((item) => item.q === costFaq.q)) {
+    items.unshift(costFaq);
   }
 
   return items;
