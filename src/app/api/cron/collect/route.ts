@@ -9,7 +9,7 @@ import {
   generateNewsletter,
 } from "@/lib/deepseek";
 import { createCollectStore } from "@/lib/collect-store";
-import { isRateLimitError, resolveLlmProvider } from "@/lib/llm";
+import { isRateLimitError, resolveLlmProvider, takeLlmFallbackUsed } from "@/lib/llm";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { recordCollectRun } from "@/lib/collect-runs";
 import { burgersPerHour } from "@/lib/purchasing-power-rank";
@@ -124,6 +124,7 @@ export async function GET(request: NextRequest) {
 
     const results: Record<string, number> = {};
     const errors: Record<string, string> = {};
+    const fallbacks: Record<string, string> = {};
     const collectedCities: Array<{
       id: string;
       slug: string;
@@ -146,6 +147,7 @@ export async function GET(request: NextRequest) {
     let budgetStopped = false;
 
     const collectCity = async (city: (typeof ordered)[number]) => {
+      takeLlmFallbackUsed();
       try {
         const prices = await researchBurgerPrices(city.name, city.state);
         if (prices.length === 0) {
@@ -217,6 +219,8 @@ export async function GET(request: NextRequest) {
         });
 
         delete errors[city.slug];
+        const servedBy = takeLlmFallbackUsed();
+        if (servedBy) fallbacks[city.slug] = servedBy;
         revalidatePath(`/cities/${city.slug}`);
       } catch (err) {
         results[city.slug] = -2; // Error
@@ -428,6 +432,7 @@ export async function GET(request: NextRequest) {
       purchasing_power_status: ppStatus,
       results,
       ...(Object.keys(errors).length > 0 ? { errors } : {}),
+      ...(Object.keys(fallbacks).length > 0 ? { llm_fallbacks: fallbacks } : {}),
       },
       { status: runStatus === "failed" ? 502 : 200 },
     );

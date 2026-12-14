@@ -59,7 +59,62 @@ export async function callJsonLlm(
       await new Promise((r) => setTimeout(r, llmRetryDelayMs(attempt, isRateLimitError(lastErr))));
     }
   }
+
+  // Primary still rate-limited after backoff: try the configured Vertex
+  // fallbacks (e.g. same model on a regional endpoint, then an older model).
+  if (provider === "gemini" && isRateLimitError(lastErr)) {
+    for (const target of parseGeminiFallbacks(process.env.GEMINI_FALLBACK_TARGETS)) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const text = stripJsonFences(await callGeminiJson(systemPrompt, userPrompt, target));
+          if (text) {
+            lastLlmServedBy = `${target.model}@${target.location}`;
+            console.warn(`LLM fallback served by ${lastLlmServedBy}`);
+            return text;
+          }
+        } catch (err) {
+          if (!isTransientLlmError(err)) break;
+          console.warn(
+            `LLM fallback ${target.model}@${target.location} failed: ${String(err instanceof Error ? err.message : err).slice(0, 120)}`,
+          );
+        }
+        if (attempt === 0) await new Promise((r) => setTimeout(r, llmRetryDelayMs(0, true)));
+      }
+    }
+  }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+}
+
+export interface GeminiTarget {
+  model: string;
+  location: string;
+}
+
+/** Set when a fallback target (not the primary) answered the last call. */
+let lastLlmServedBy: string | null = null;
+
+/** Read and clear which fallback served the most recent calls (null = primary). */
+export function takeLlmFallbackUsed(): string | null {
+  const v = lastLlmServedBy;
+  lastLlmServedBy = null;
+  return v;
+}
+
+/**
+ * "gemini-3.7-flash@us-central1;gemini-2.5-flash@global" → targets. Accepts
+ * ";" (the Cloud Run deploy action splits env_vars on ",") or ",".
+ */
+export function parseGeminiFallbacks(raw: string | undefined): GeminiTarget[] {
+  if (!raw) return [];
+  return raw
+    .split(/[;,]/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const [model, location] = part.split("@").map((x) => x.trim());
+      return { model, location: location || "global" };
+    })
+    .filter((t) => /^[a-z0-9.-]+$/i.test(t.model) && /^[a-z0-9-]+$/i.test(t.location));
 }
 
 export const LLM_MAX_ATTEMPTS = 4;
@@ -140,13 +195,14 @@ async function callDeepSeekJson(
 async function callGeminiJson(
   systemPrompt: string,
   userPrompt: string,
+  target?: GeminiTarget,
 ): Promise<string> {
-  const model = process.env.GEMINI_MODEL!.trim();
+  const model = target?.model ?? process.env.GEMINI_MODEL!.trim();
   const apiKey =
     process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
   const project = process.env.GOOGLE_CLOUD_PROJECT?.trim();
   const location =
-    process.env.GOOGLE_CLOUD_LOCATION?.trim() || "us-central1";
+    target?.location ?? (process.env.GOOGLE_CLOUD_LOCATION?.trim() || "us-central1");
 
   // Gemini 3.x: omit temperature/topP/topK; use thinkingLevel for latency.
   // Gemini 2.x: keep temperature for reachable older models.
