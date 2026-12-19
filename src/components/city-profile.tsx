@@ -3,6 +3,7 @@
 import { chainForRow } from "@/lib/chain-items";
 import type { CityDashboardData, RawPrice } from "@/lib/types";
 import {
+  getDirectionsUrl,
   getRestaurantUrl,
   summarizePriceTiers,
   type CityTierStanding,
@@ -655,6 +656,16 @@ export function CityProfile({
                   {currentSnapshot.cheapest_restaurant}
                 </a>
               </div>
+              <a
+                href={getDirectionsUrl(currentSnapshot.cheapest_restaurant, city.name, city.state)}
+                target="_blank"
+                rel="noopener"
+                aria-label={`Get directions to ${currentSnapshot.cheapest_restaurant}`}
+                {...trackedLinkProps("directions_click", city.name, currentSnapshot.cheapest_restaurant)}
+                className="inline-block mt-1 py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-lettuce dark:hover:text-lettuce-light transition-colors"
+              >
+                Directions →
+              </a>
             </div>
             <div className="text-center p-4 rounded-2xl bg-negative/5 dark:bg-negative/10 border border-negative/10">
               <div className="text-[10px] uppercase tracking-widest text-negative dark:text-red-400 font-medium mb-2">
@@ -685,6 +696,16 @@ export function CityProfile({
                   {currentSnapshot.most_expensive_restaurant}
                 </a>
               </div>
+              <a
+                href={getDirectionsUrl(currentSnapshot.most_expensive_restaurant, city.name, city.state)}
+                target="_blank"
+                rel="noopener"
+                aria-label={`Get directions to ${currentSnapshot.most_expensive_restaurant}`}
+                {...trackedLinkProps("directions_click", city.name, currentSnapshot.most_expensive_restaurant)}
+                className="inline-block mt-1 py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-negative dark:hover:text-red-400 transition-colors"
+              >
+                Directions →
+              </a>
             </div>
           </div>
           <BurgerSpotlight
@@ -893,20 +914,32 @@ export function CityProfile({
                 key={`${p.restaurant}-${i}`}
                 className="grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 items-center"
               >
-                <a
-                  href={getRestaurantUrl(
-                    p.restaurant,
-                    city.name,
-                    city.state,
-                    p.website,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  {...trackedLinkProps("outbound_click", city.name, p.restaurant)}
-                  className="text-sm font-medium text-gray-900 dark:text-white truncate hover:text-ketchup dark:hover:text-mustard transition-colors underline decoration-dotted underline-offset-2"
-                >
-                  {p.restaurant}
-                </a>
+                <span className="min-w-0 flex flex-col">
+                  <a
+                    href={getRestaurantUrl(
+                      p.restaurant,
+                      city.name,
+                      city.state,
+                      p.website,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    {...trackedLinkProps("outbound_click", city.name, p.restaurant)}
+                    className="text-sm font-medium text-gray-900 dark:text-white truncate hover:text-ketchup dark:hover:text-mustard transition-colors underline decoration-dotted underline-offset-2"
+                  >
+                    {p.restaurant}
+                  </a>
+                  <a
+                    href={getDirectionsUrl(p.restaurant, city.name, city.state)}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={`Get directions to ${p.restaurant}`}
+                    {...trackedLinkProps("directions_click", city.name, p.restaurant)}
+                    className="self-start py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                  >
+                    Directions →
+                  </a>
+                </span>
                 <ChainBurgerCell row={p} />
                 <span className="bpi-number text-sm font-bold text-right text-gray-900 dark:text-white">
                   ${p.price.toFixed(2)}
