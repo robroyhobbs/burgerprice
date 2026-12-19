@@ -7,6 +7,7 @@ import { buildChainSummaries } from "@/lib/chain-prices";
 import { likeForLikeNationalChange } from "@/lib/national";
 import { CitiesIndex } from "@/components/cities-index";
 import { Header } from "@/components/header";
+import { headerCities, indexCities } from "@/lib/header-cities";
 import { PrintDelayNotice } from "@/components/print-delay-notice";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Footer } from "@/components/footer";
@@ -201,7 +202,7 @@ export default async function CitiesPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
         />
       ))}
-      <Header cities={cities} />
+      <Header cities={headerCities(cities)} />
       <main>
         <PrintDelayNotice weekOf={weekOf} />
         <div className="max-w-7xl mx-auto px-6 pt-6 pb-0">
@@ -232,7 +233,7 @@ export default async function CitiesPage({
         )}
         <Suspense fallback={null}>
           <CitiesIndex
-            cities={cities}
+            cities={indexCities(cities)}
             initialSort={initialSort}
             nationalBpi={
               nationalCurrent && nationalCurrent.week_of === weekOf

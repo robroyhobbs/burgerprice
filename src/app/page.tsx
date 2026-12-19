@@ -12,6 +12,7 @@ import {
   nationalChartSeries,
 } from "@/lib/national";
 import { Header } from "@/components/header";
+import { chartCities, headerCities } from "@/lib/header-cities";
 import { NationalBpi } from "@/components/national-bpi";
 import { BpiExplainer } from "@/components/bpi-explainer";
 import { CityShowdown } from "@/components/city-showdown";
@@ -311,7 +312,7 @@ export default async function Home({ searchParams }: HomeProps) {
           }}
         />
       ) : null}
-      <Header cities={data.cities} />
+      <Header cities={headerCities(data.cities)} />
       <main className="space-y-6 md:space-y-10">
         <PrintDelayNotice weekOf={data.weekOf} />
         <NationalBpi
@@ -429,7 +430,7 @@ export default async function Home({ searchParams }: HomeProps) {
               : null
           }
         />
-        <CandlestickChart cities={trendCities} />
+        <CandlestickChart cities={chartCities(trendCities)} />
         <MarketReport report={data.latestReport} cities={data.cities} />
         <IndustryNews news={data.news} />
         <TheSpread

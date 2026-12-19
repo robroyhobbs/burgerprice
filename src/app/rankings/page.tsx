@@ -9,6 +9,7 @@ import {
   getSiteBaseUrl,
 } from "@/lib/json-ld";
 import { Header } from "@/components/header";
+import { headerCities } from "@/lib/header-cities";
 import { PrintDelayNotice } from "@/components/print-delay-notice";
 import { Footer } from "@/components/footer";
 import { Leaderboard } from "@/components/leaderboard";
@@ -308,7 +309,7 @@ export default async function RankingsPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
         />
       ))}
-      <Header cities={cities} />
+      <Header cities={headerCities(cities)} />
       <main>
         <PrintDelayNotice weekOf={weekOf} />
         {/* Hero + national print */}

@@ -4,6 +4,7 @@ import {
 } from "@/lib/newsletter-data";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
 import { Header } from "@/components/header";
+import { headerCities } from "@/lib/header-cities";
 import { Footer } from "@/components/footer";
 import { NewsletterEdition } from "@/components/newsletter-edition";
 import { buildWeekSameStoreReads } from "@/lib/same-store";
@@ -160,7 +161,7 @@ export default async function NewsletterPage() {
             dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
           />
         ))}
-        <Header cities={cities} />
+        <Header cities={headerCities(cities)} />
         <main>
           <div className="py-20 px-6">
             <div className="max-w-4xl mx-auto text-center">
@@ -220,7 +221,7 @@ export default async function NewsletterPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
         />
       ))}
-      <Header cities={cities} />
+      <Header cities={headerCities(cities)} />
       <main>
         <div className="py-10 px-6">
           <div className="max-w-4xl mx-auto mb-6">
