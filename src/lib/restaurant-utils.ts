@@ -17,6 +17,26 @@ export function getRestaurantUrl(
   return `https://www.google.com/maps/search/${encodeURIComponent(name + " " + city + " " + state)}`;
 }
 
+/**
+ * Google Maps turn-by-turn link for a restaurant. Prefers a place id when the
+ * data has one; otherwise routes to "<name>, <city>, <state>".
+ */
+export function getDirectionsUrl(
+  name: string,
+  city: string,
+  state: string,
+  placeId?: string | null,
+): string {
+  const destination = [name, city, state]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(", ");
+  const params = new URLSearchParams({ api: "1", destination });
+  const id = placeId?.trim();
+  if (id) params.set("destination_place_id", id);
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
 export type PriceTier = "fast_food" | "casual" | "premium";
 
 export interface PriceTierSummary {
