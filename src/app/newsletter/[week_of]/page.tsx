@@ -5,6 +5,7 @@ import {
 } from "@/lib/newsletter-data";
 import { getAllCities } from "@/lib/data";
 import { Header } from "@/components/header";
+import { headerCities } from "@/lib/header-cities";
 import { Footer } from "@/components/footer";
 import { NewsletterEdition } from "@/components/newsletter-edition";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -188,7 +189,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <Header cities={cities} />
+      <Header cities={headerCities(cities)} />
       <main>
         <div className="py-10 px-6">
           <div className="max-w-4xl mx-auto mb-6">

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
 import { slugsOnWeek } from "@/lib/national";
 import { Header } from "@/components/header";
+import { headerCities } from "@/lib/header-cities";
 import { Footer } from "@/components/footer";
 import { ShareStrip } from "@/components/share-strip";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -175,7 +176,7 @@ export default async function AboutPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
         />
       ))}
-      <Header cities={cities} />
+      <Header cities={headerCities(cities)} />
       <main>
         <div className="max-w-3xl mx-auto px-4 py-12">
           <Breadcrumbs

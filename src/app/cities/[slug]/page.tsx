@@ -17,6 +17,7 @@ import {
 import { CityProfile, type PeerCity } from "@/components/city-profile";
 import { buildTierLeaderboards, cityTierStandings } from "@/lib/restaurant-utils";
 import { Header } from "@/components/header";
+import { cityProfileData, headerCities } from "@/lib/header-cities";
 import { PrintDelayNotice } from "@/components/print-delay-notice";
 import { Footer } from "@/components/footer";
 import { buildRankHistoryLine, buildRankLadder } from "@/lib/rank-ladder";
@@ -170,11 +171,11 @@ export default async function CityPage({ params }: CityPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <Header cities={allCities} />
+      <Header cities={headerCities(allCities)} />
       <main>
         <PrintDelayNotice weekOf={snap?.week_of ?? null} />
         <CityProfile
-          data={cityData}
+          data={cityProfileData(cityData)}
           nationalAvg={nationalAvg}
           rank={rank}
           totalCities={printedCities}
