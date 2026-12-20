@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getDirectionsUrl } from "./restaurant-utils.ts";
+import { getDirectionsUrl, restaurantAnchorIds } from "./restaurant-utils.ts";
 
 test("getDirectionsUrl builds a Maps directions link from name, city, state", () => {
   const url = getDirectionsUrl("Joe's Burgers & Fries", "New York", "NY");
@@ -17,4 +17,11 @@ test("getDirectionsUrl adds destination_place_id when present", () => {
   assert.equal(parsed.searchParams.get("api"), "1");
   assert.equal(parsed.searchParams.get("destination_place_id"), "ChIJabc");
   assert.equal(getDirectionsUrl("X", "Miami", "FL", "").includes("place_id"), false);
+});
+
+test("restaurantAnchorIds makes unique, URL-safe row anchors", () => {
+  assert.deepEqual(
+    restaurantAnchorIds(["Joe's Burgers & Fries", "Shake Shack", "Shake Shack", "Café Délice", "!!!"]),
+    ["r-joe-s-burgers-and-fries", "r-shake-shack", "r-shake-shack-2", "r-cafe-delice", "r-5"],
+  );
 });

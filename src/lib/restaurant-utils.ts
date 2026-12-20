@@ -37,6 +37,29 @@ export function getDirectionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
+/**
+ * Stable, unique in-page anchor ids ("r-<slug>") for a list of restaurant
+ * names, so a visitor can link straight to one restaurant's row. Repeat
+ * names get a numeric suffix ("r-shake-shack-2"); empty slugs fall back to
+ * "r-<index+1>".
+ */
+export function restaurantAnchorIds(names: string[]): string[] {
+  const seen = new Map<string, number>();
+  return names.map((name, i) => {
+    const slug = name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/&/g, " and ")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const base = "r-" + (slug || String(i + 1));
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return n === 1 ? base : base + "-" + n;
+  });
+}
+
 export type PriceTier = "fast_food" | "casual" | "premium";
 
 export interface PriceTierSummary {

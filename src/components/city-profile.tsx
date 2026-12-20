@@ -4,6 +4,7 @@ import { chainForRow } from "@/lib/chain-items";
 import type { CityDashboardData, RawPrice } from "@/lib/types";
 import {
   getDirectionsUrl,
+  restaurantAnchorIds,
   getRestaurantUrl,
   summarizePriceTiers,
   type CityTierStanding,
@@ -157,6 +158,11 @@ export function CityProfile({
     if (catDiff !== 0) return catDiff;
     return a.price - b.price;
   });
+  const rowIds = restaurantAnchorIds(sortedPrices.map((p) => p.restaurant));
+  const rowIdFor = (name: string): string | null => {
+    const i = sortedPrices.findIndex((p) => p.restaurant === name);
+    return i >= 0 ? rowIds[i] : null;
+  };
 
   const diffFromNational =
     bpi !== null && nationalAvg !== null
@@ -666,6 +672,14 @@ export function CityProfile({
               >
                 Directions →
               </a>
+              {rowIdFor(currentSnapshot.cheapest_restaurant) && (
+                <a
+                  href={`#${rowIdFor(currentSnapshot.cheapest_restaurant)}`}
+                  className="inline-block mt-1 ml-3 py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-lettuce dark:hover:text-lettuce-light transition-colors"
+                >
+                  In table ↓
+                </a>
+              )}
             </div>
             <div className="text-center p-4 rounded-2xl bg-negative/5 dark:bg-negative/10 border border-negative/10">
               <div className="text-[10px] uppercase tracking-widest text-negative dark:text-red-400 font-medium mb-2">
@@ -706,6 +720,14 @@ export function CityProfile({
               >
                 Directions →
               </a>
+              {rowIdFor(currentSnapshot.most_expensive_restaurant) && (
+                <a
+                  href={`#${rowIdFor(currentSnapshot.most_expensive_restaurant)}`}
+                  className="inline-block mt-1 ml-3 py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-negative dark:hover:text-red-400 transition-colors"
+                >
+                  In table ↓
+                </a>
+              )}
             </div>
           </div>
           <BurgerSpotlight
@@ -912,7 +934,8 @@ export function CityProfile({
             {sortedPrices.map((p, i) => (
               <div
                 key={`${p.restaurant}-${i}`}
-                className="grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 items-center"
+                id={rowIds[i]}
+                className="grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 items-center scroll-mt-24 target:bg-mustard/10"
               >
                 <span className="min-w-0 flex flex-col">
                   <a
@@ -929,16 +952,26 @@ export function CityProfile({
                   >
                     {p.restaurant}
                   </a>
+                  <span className="self-start flex gap-3">
                   <a
                     href={getDirectionsUrl(p.restaurant, city.name, city.state)}
                     target="_blank"
                     rel="noopener"
                     aria-label={`Get directions to ${p.restaurant}`}
                     {...trackedLinkProps("directions_click", city.name, p.restaurant)}
-                    className="self-start py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                    className="py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
                   >
                     Directions →
                   </a>
+                  <a
+                    href={`#${rowIds[i]}`}
+                    aria-label={`Link to ${p.restaurant}'s price`}
+                    title="Link to this price"
+                    className="py-1 text-[10px] uppercase tracking-wider text-gray-300 dark:text-gray-500 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                  >
+                    Link #
+                  </a>
+                  </span>
                 </span>
                 <ChainBurgerCell row={p} />
                 <span className="bpi-number text-sm font-bold text-right text-gray-900 dark:text-white">
