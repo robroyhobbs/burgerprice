@@ -60,6 +60,22 @@ export function restaurantAnchorIds(names: string[]): string[] {
   });
 }
 
+/**
+ * Order a city's price rows the way the city page table shows them:
+ * fast food, then casual, then premium; cheapest first within a tier.
+ * Shared by the table and its ItemList JSON-LD so positions match.
+ */
+export function sortPricesForTable<T extends { category: string; price: number }>(
+  prices: readonly T[],
+): T[] {
+  const catOrder: Record<string, number> = { fast_food: 0, casual: 1, premium: 2 };
+  return [...prices].sort((a, b) => {
+    const catDiff = (catOrder[a.category] ?? 1) - (catOrder[b.category] ?? 1);
+    if (catDiff !== 0) return catDiff;
+    return a.price - b.price;
+  });
+}
+
 export type PriceTier = "fast_food" | "casual" | "premium";
 
 export interface PriceTierSummary {

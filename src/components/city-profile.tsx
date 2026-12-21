@@ -6,6 +6,7 @@ import {
   getDirectionsUrl,
   restaurantAnchorIds,
   getRestaurantUrl,
+  sortPricesForTable,
   summarizePriceTiers,
   type CityTierStanding,
   type PriceTier,
@@ -152,12 +153,7 @@ export function CityProfile({
   const rawPrices = (currentSnapshot?.raw_prices ?? []) as RawPrice[];
 
   // Sort prices by category then price
-  const sortedPrices = [...rawPrices].sort((a, b) => {
-    const catOrder = { fast_food: 0, casual: 1, premium: 2 };
-    const catDiff = (catOrder[a.category] ?? 1) - (catOrder[b.category] ?? 1);
-    if (catDiff !== 0) return catDiff;
-    return a.price - b.price;
-  });
+  const sortedPrices = sortPricesForTable(rawPrices);
   const rowIds = restaurantAnchorIds(sortedPrices.map((p) => p.restaurant));
   const rowIdFor = (name: string): string | null => {
     const i = sortedPrices.findIndex((p) => p.restaurant === name);

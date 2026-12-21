@@ -14,6 +14,7 @@ import {
   buildFaqPageJsonLd,
   getSiteBaseUrl,
 } from "@/lib/json-ld";
+import { buildCityPriceListJsonLd, jsonLdScript } from "@/lib/price-list-json-ld";
 import { CityProfile, type PeerCity } from "@/components/city-profile";
 import { buildTierLeaderboards, cityTierStandings } from "@/lib/restaurant-utils";
 import { Header } from "@/components/header";
@@ -156,21 +157,33 @@ export default async function CityPage({ params }: CityPageProps) {
     inceptionCities,
   });
   const faqJsonLd = buildFaqPageJsonLd(faqItems);
+  const priceListJsonLd = buildCityPriceListJsonLd(
+    cityData.city,
+    snap?.raw_prices,
+    getSiteBaseUrl(),
+    snap?.week_of ?? null,
+  );
 
   return (
     <div className="min-h-screen bg-paper dark:bg-grill">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webpageJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(webpageJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(faqJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(breadcrumbJsonLd) }}
       />
+      {priceListJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(priceListJsonLd) }}
+        />
+      ) : null}
       <Header cities={headerCities(allCities)} />
       <main>
         <PrintDelayNotice weekOf={snap?.week_of ?? null} />
