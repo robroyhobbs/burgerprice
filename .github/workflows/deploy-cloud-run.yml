@@ -122,7 +122,7 @@ jobs:
             --cpu=1
             --memory=512Mi
             --min-instances=0
-            --timeout=900
+            --timeout=1800
             --add-cloudsql-instances=${{ env.CLOUDSQL_INSTANCE }}
             --service-account=${{ env.RUNTIME_SA }}
 
