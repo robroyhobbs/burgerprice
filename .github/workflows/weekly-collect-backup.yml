@@ -32,7 +32,7 @@ env:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
@@ -76,6 +76,8 @@ jobs:
           gcloud scheduler jobs list --project="${PROJECT_ID}" --location="${REGION}" \
             --format="table(name.basename(),schedule,state,lastAttemptTime,status.code)" || true
 
+      # A full 20-city collect takes ~1,100s (more with Gemini 429 backoff), so the
+      # curl budget and Cloud Run --timeout are both 1800s.
       - name: Run collect
         if: steps.fresh.outputs.stale == 'true'
         env:
@@ -90,7 +92,7 @@ jobs:
           echo "::add-mask::${SECRET}"
           URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
           echo "GET ${URL}/api/cron/collect"
-          HTTP="$(curl -sS -o /tmp/collect.json -w '%{http_code}' --max-time 900 \
+          HTTP="$(curl -sS -o /tmp/collect.json -w '%{http_code}' --max-time 1800 \
             -H "X-Cron-Secret: ${SECRET}" "${URL}/api/cron/collect")"
           echo "HTTP ${HTTP}"
           cat /tmp/collect.json; echo
