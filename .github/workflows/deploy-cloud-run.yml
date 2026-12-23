@@ -1,8 +1,8 @@
 name: Deploy Cloud Run
 
+# Production deploys via Vercel. This workflow is kept for emergency
+# Cloud Run deploys only and no longer runs on pushes to main.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 env:

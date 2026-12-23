@@ -20,6 +20,7 @@ export async function GET() {
   let printedCities: number | null = null;
   let expectedWeekPrintedCities: number | null = null;
   let expectedCities: number | null = null;
+  let expectedCitySlugs: string[] | null = null;
 
   if (mode === "database") {
     try {
@@ -50,7 +51,9 @@ export async function GET() {
       ]);
       printedCities = Number(printedRes.rows[0]?.count ?? 0);
       expectedWeekPrintedCities = Number(expectedPrintedRes.rows[0]?.count ?? 0);
-      expectedCities = liveCitiesForWeek(slugsRes.rows, expectedWeek).length;
+      const live = liveCitiesForWeek(slugsRes.rows, expectedWeek);
+      expectedCities = live.length;
+      expectedCitySlugs = live.map((row) => row.slug);
       dbStatus = "connected";
       effectiveMode = "database";
       const { getLastCollectRun } = await import("@/lib/collect-runs");
@@ -110,6 +113,7 @@ export async function GET() {
       ? { expected_week_printed_cities: expectedWeekPrintedCities }
       : {}),
     ...(expectedCities !== null ? { expected_cities: expectedCities } : {}),
+    ...(expectedCitySlugs !== null ? { expected_city_slugs: expectedCitySlugs } : {}),
     ...(lastCollect !== undefined ? { last_collect: lastCollect } : {}),
     timestamp: new Date().toISOString(),
   });

@@ -1,13 +1,16 @@
 name: Weekly collect backup
 
-# Safety net for the Cloud Scheduler job (burgerprice-weekly-collect, Mondays 10:00 UTC).
+# Safety net for the weekly collect (Vercel cron, Mondays 10:00 UTC).
 # Runs a few hours later and only calls /api/cron/collect when /api/health says the
 # week is not fully printed: index stale, failed cities, the last recorded collect
 # is not for the expected week (e.g. the scheduler request was cut off before it
 # recorded), or fewer cities printed than the roster expects. Collect skips
 # cities that already have the week's snapshot, so it only fills missing ones.
-# If the week was split across runs, the edition + market report are rebuilt
-# from all cities via /api/cron/regenerate (never sends email).
+# Each city is collected on its own request so a Vercel Hobby 300s cap cannot
+# kill a 20-city loop. After the cities land, finalize_only writes purchasing
+# power, the market report, industry news, and the newsletter edition (never
+# sends email). If the week was split across runs, the edition + market report
+# are rebuilt from all cities via /api/cron/regenerate.
 on:
   schedule:
     - cron: "23 14 * * 1" # Monday 14:23 UTC
@@ -18,38 +21,44 @@ on:
         description: "Run collect even if /api/health reports the index fresh"
         type: boolean
         default: false
+      base_url:
+        description: "Production origin to call (no trailing slash)"
+        type: string
+        default: "https://burgerprice.com"
 
 concurrency:
   group: weekly-collect
   cancel-in-progress: false
 
-env:
-  PROJECT_ID: gen-lang-client-0405402450
-  REGION: us-central1
-  SERVICE: burgerprice-web
-  PUBLIC_HEALTH: https://burgerprice.com/api/health
-
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: scripts/backup-decision.mjs
-          sparse-checkout-cone-mode: false
+
+      - name: Resolve base URL
+        id: base
+        env:
+          INPUT_BASE: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          BASE="${INPUT_BASE:-https://burgerprice.com}"
+          BASE="${BASE%/}"
+          echo "url=${BASE}" >> "${GITHUB_OUTPUT}"
+          echo "BASE_URL=${BASE}"
 
       - name: Check week coverage
         id: fresh
         env:
           FORCE: ${{ github.event.inputs.force }}
+          BASE_URL: ${{ steps.base.outputs.url }}
         run: |
           set -euo pipefail
-          BODY="$(curl -fsS --retry 3 --retry-delay 5 "${PUBLIC_HEALTH}")"
+          BODY="$(curl -fsS --retry 3 --retry-delay 5 "${BASE_URL}/api/health")"
           echo "health: ${BODY}"
           printf '%s' "${BODY}" > /tmp/health.json
           DECISION="$(node scripts/backup-decision.mjs needs /tmp/health.json)"
@@ -58,52 +67,113 @@ jobs:
           echo "stale=${STALE}" >> "${GITHUB_OUTPUT}"
           echo "Backup needed (or forced): ${STALE}"
 
-      - name: Authenticate to Google Cloud (WIF)
-        if: steps.fresh.outputs.stale == 'true'
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-
-      - name: Set up Cloud SDK
-        if: steps.fresh.outputs.stale == 'true'
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Scheduler diagnostics (best effort)
-        if: steps.fresh.outputs.stale == 'true'
-        continue-on-error: true
-        run: |
-          gcloud scheduler jobs list --project="${PROJECT_ID}" --location="${REGION}" \
-            --format="table(name.basename(),schedule,state,lastAttemptTime,status.code)" || true
-
-      # A full 20-city collect takes ~1,100s (more with Gemini 429 backoff), so the
-      # curl budget and Cloud Run --timeout are both 1800s.
-      - name: Run collect
+      # Each city is its own 300s request. skip_finalize leaves edition /
+      # market-report / news / purchasing-power for the finalize_only call.
+      - name: Collect each live city
+        id: cities
         if: steps.fresh.outputs.stale == 'true'
         env:
           GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BASE_URL: ${{ steps.base.outputs.url }}
         run: |
           set -euo pipefail
-          # Prefer a GitHub Actions secret; fall back to Secret Manager (needs secretAccessor on the deploy SA).
           SECRET="${GH_CRON_SECRET:-}"
           if [ -z "${SECRET}" ]; then
-            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+            echo "::error::CRON_SECRET unavailable. Refusing to skip."
+            exit 1
           fi
           echo "::add-mask::${SECRET}"
-          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
-          echo "GET ${URL}/api/cron/collect"
-          HTTP="$(curl -sS -o /tmp/collect.json -w '%{http_code}' --max-time 1800 \
-            -H "X-Cron-Secret: ${SECRET}" "${URL}/api/cron/collect")"
-          echo "HTTP ${HTTP}"
+
+          python3 - <<'PY'
+          import json
+          health = json.load(open("/tmp/health.json"))
+          slugs = health.get("expected_city_slugs") or []
+          week = health.get("expected_week") or ""
+          open("/tmp/week.txt", "w").write(week)
+          open("/tmp/health-slugs.txt", "w").write("\n".join(slugs) + ("\n" if slugs else ""))
+          PY
+
+          if [ ! -s /tmp/health-slugs.txt ]; then
+            WEEK="$(cat /tmp/week.txt)"
+            if [ -z "${WEEK}" ]; then
+              echo "::error::/api/health did not return expected_week or expected_city_slugs"
+              exit 1
+            fi
+            node --import ./src/lib/register-ts-hook.mjs scripts/print-live-city-slugs.mjs "${WEEK}" > /tmp/health-slugs.txt
+          fi
+
+          echo "Collecting slugs:"
+          cat /tmp/health-slugs.txt
+
+          python3 - <<'PY'
+          import json
+          json.dump({"week_of": None, "cities_collected": 0, "results": {}}, open("/tmp/collect.json", "w"))
+          PY
+
+          FAIL=0
+          while IFS= read -r slug; do
+            [ -z "${slug}" ] && continue
+            echo "GET ${BASE_URL}/api/cron/collect?slug=${slug}&skip_finalize=1"
+            HTTP="$(curl -sS -o "/tmp/collect-${slug}.json" -w '%{http_code}' --max-time 300 \
+              -H "Authorization: Bearer ${SECRET}" \
+              -H "X-Cron-Secret: ${SECRET}" \
+              "${BASE_URL}/api/cron/collect?slug=${slug}&skip_finalize=1")"
+            echo "HTTP ${HTTP} ${slug}"
+            cat "/tmp/collect-${slug}.json"; echo
+            python3 - "${slug}" <<'PY'
+          import json, sys
+          slug = sys.argv[1]
+          summary = json.load(open("/tmp/collect.json"))
+          try:
+              body = json.load(open(f"/tmp/collect-{slug}.json"))
+          except Exception:
+              body = {}
+          if body.get("week_of"):
+              summary["week_of"] = body["week_of"]
+          results = body.get("results") or {}
+          summary["results"].update(results)
+          collected = body.get("cities_collected")
+          if isinstance(collected, int):
+              summary["cities_collected"] = summary.get("cities_collected", 0) + collected
+          json.dump(summary, open("/tmp/collect.json", "w"))
+          PY
+            if [ "${HTTP}" != "200" ]; then
+              FAIL=1
+            fi
+          done < /tmp/health-slugs.txt
+          echo "city_fail=${FAIL}" >> "${GITHUB_OUTPUT}"
           cat /tmp/collect.json; echo
+
+      - name: Finalize week
+        if: steps.fresh.outputs.stale == 'true'
+        env:
+          GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BASE_URL: ${{ steps.base.outputs.url }}
+        run: |
+          set -euo pipefail
+          SECRET="${GH_CRON_SECRET:-}"
+          if [ -z "${SECRET}" ]; then
+            echo "::error::CRON_SECRET unavailable. Refusing to skip."
+            exit 1
+          fi
+          echo "::add-mask::${SECRET}"
+          echo "GET ${BASE_URL}/api/cron/collect?finalize_only=1"
+          HTTP="$(curl -sS -o /tmp/finalize.json -w '%{http_code}' --max-time 300 \
+            -H "Authorization: Bearer ${SECRET}" \
+            -H "X-Cron-Secret: ${SECRET}" \
+            "${BASE_URL}/api/cron/collect?finalize_only=1")"
+          echo "HTTP ${HTTP}"
+          cat /tmp/finalize.json; echo
           [ "${HTTP}" = "200" ]
 
       - name: Verify coverage
         id: verify
         if: steps.fresh.outputs.stale == 'true'
+        env:
+          BASE_URL: ${{ steps.base.outputs.url }}
         run: |
           set -euo pipefail
-          BODY="$(curl -fsS --retry 3 --retry-delay 5 "${PUBLIC_HEALTH}")"
+          BODY="$(curl -fsS --retry 3 --retry-delay 5 "${BASE_URL}/api/health")"
           echo "health after: ${BODY}"
           printf '%s' "${BODY}" > /tmp/health-after.json
           REGEN="$(node scripts/backup-decision.mjs regenerate /tmp/collect.json /tmp/health-after.json)"
@@ -122,17 +192,20 @@ jobs:
         env:
           GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
           WEEK: ${{ steps.verify.outputs.week }}
+          BASE_URL: ${{ steps.base.outputs.url }}
         run: |
           set -euo pipefail
           SECRET="${GH_CRON_SECRET:-}"
           if [ -z "${SECRET}" ]; then
-            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+            echo "::error::CRON_SECRET unavailable. Refusing to skip."
+            exit 1
           fi
           echo "::add-mask::${SECRET}"
-          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
-          echo "POST ${URL}/api/cron/regenerate?week=${WEEK}"
-          HTTP="$(curl -sS -o /tmp/regen.json -w '%{http_code}' --max-time 600 -X POST \
-            -H "X-Cron-Secret: ${SECRET}" "${URL}/api/cron/regenerate?week=${WEEK}")"
+          echo "POST ${BASE_URL}/api/cron/regenerate?week=${WEEK}"
+          HTTP="$(curl -sS -o /tmp/regen.json -w '%{http_code}' --max-time 300 -X POST \
+            -H "Authorization: Bearer ${SECRET}" \
+            -H "X-Cron-Secret: ${SECRET}" \
+            "${BASE_URL}/api/cron/regenerate?week=${WEEK}")"
           echo "HTTP ${HTTP}"
           cat /tmp/regen.json; echo
           if [ "${HTTP}" != "200" ]; then
@@ -142,7 +215,7 @@ jobs:
 
       # Fail the run (so it shows red) only after regenerate had its chance.
       - name: Fail if week still incomplete
-        if: steps.fresh.outputs.stale == 'true' && steps.verify.outputs.ok != 'true'
+        if: steps.fresh.outputs.stale == 'true' && (steps.verify.outputs.ok != 'true' || steps.cities.outputs.city_fail == '1')
         env:
           REASONS: ${{ steps.verify.outputs.reasons }}
         run: |

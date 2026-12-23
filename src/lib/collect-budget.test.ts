@@ -4,8 +4,11 @@ import {
   COLLECT_BUDGET_ERROR,
   COLLECT_FETCH_TIMEOUT_MS,
   COLLECT_TIME_BUDGET_MS,
+  VERCEL_COLLECT_TIME_BUDGET_MS,
+  collectTimeBudgetMs,
   nextCollectAction,
   orderCollectCities,
+  shouldRunRetryPass,
 } from "./collect-budget.ts";
 
 describe("collect time budget and order", () => {
@@ -49,5 +52,22 @@ describe("collect time budget and order", () => {
     ]);
     assert.equal(nextCollectAction(false, 779_999, false), "start");
     assert.equal(nextCollectAction(false, 780_000, false), "failed");
+  });
+
+  it("caps the Vercel budget at 230s so a 300s Hobby kill cannot land mid-city", () => {
+    assert.equal(VERCEL_COLLECT_TIME_BUDGET_MS, 230_000);
+    assert.ok(VERCEL_COLLECT_TIME_BUDGET_MS < 300_000);
+    assert.equal(collectTimeBudgetMs({}), COLLECT_TIME_BUDGET_MS);
+    assert.equal(collectTimeBudgetMs({ VERCEL: "1" }), VERCEL_COLLECT_TIME_BUDGET_MS);
+    assert.equal(
+      nextCollectAction(false, 230_000, false, VERCEL_COLLECT_TIME_BUDGET_MS),
+      "failed",
+    );
+    assert.equal(
+      nextCollectAction(false, 229_999, false, VERCEL_COLLECT_TIME_BUDGET_MS),
+      "start",
+    );
+    assert.equal(shouldRunRetryPass(200_000, 1, VERCEL_COLLECT_TIME_BUDGET_MS), false);
+    assert.equal(shouldRunRetryPass(100_000, 1, VERCEL_COLLECT_TIME_BUDGET_MS), true);
   });
 });

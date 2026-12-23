@@ -18,15 +18,14 @@ on:
         description: "Regenerate even if some cities have no snapshot that week"
         type: boolean
         default: false
+      base_url:
+        description: "Production origin to call (no trailing slash)"
+        type: string
+        default: "https://burgerprice.com"
 
 concurrency:
   group: weekly-collect
   cancel-in-progress: false
-
-env:
-  PROJECT_ID: gen-lang-client-0405402450
-  REGION: us-central1
-  SERVICE: burgerprice-web
 
 jobs:
   regenerate:
@@ -34,7 +33,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write
     steps:
       - name: Validate input
         env:
@@ -42,33 +40,28 @@ jobs:
         run: |
           [[ "${WEEK}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad week_of"; exit 1; }
 
-      - name: Authenticate to Google Cloud (WIF)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
       - name: Call /api/cron/regenerate
         env:
           GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
           WEEK: ${{ github.event.inputs.week_of }}
           DRY: ${{ github.event.inputs.dry_run == 'true' && '1' || '0' }}
           PARTIAL: ${{ github.event.inputs.allow_partial == 'true' && '1' || '0' }}
+          INPUT_BASE: ${{ github.event.inputs.base_url }}
         run: |
           set -euo pipefail
           SECRET="${GH_CRON_SECRET:-}"
           if [ -z "${SECRET}" ]; then
-            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+            echo "::error::CRON_SECRET unavailable. Refusing to skip."
+            exit 1
           fi
           echo "::add-mask::${SECRET}"
-          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
-          echo "POST ${URL}/api/cron/regenerate?week=${WEEK}&dry_run=${DRY}&allow_partial=${PARTIAL}"
-          HTTP="$(curl -sS -o /tmp/regen.json -w '%{http_code}' --max-time 600 -X POST \
+          BASE="${INPUT_BASE:-https://burgerprice.com}"
+          BASE="${BASE%/}"
+          echo "POST ${BASE}/api/cron/regenerate?week=${WEEK}&dry_run=${DRY}&allow_partial=${PARTIAL}"
+          HTTP="$(curl -sS -o /tmp/regen.json -w '%{http_code}' --max-time 300 -X POST \
+            -H "Authorization: Bearer ${SECRET}" \
             -H "X-Cron-Secret: ${SECRET}" \
-            "${URL}/api/cron/regenerate?week=${WEEK}&dry_run=${DRY}&allow_partial=${PARTIAL}")"
+            "${BASE}/api/cron/regenerate?week=${WEEK}&dry_run=${DRY}&allow_partial=${PARTIAL}")"
           echo "HTTP ${HTTP}"
           cat /tmp/regen.json; echo
           [ "${HTTP}" = "200" ]
