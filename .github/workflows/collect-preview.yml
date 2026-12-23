@@ -11,15 +11,14 @@ on:
         description: "Comma-separated city slugs, e.g. dallas-tx,miami-fl,san-diego-ca"
         required: true
         type: string
+      base_url:
+        description: "Production origin to call (no trailing slash)"
+        type: string
+        default: "https://burgerprice.com"
 
 concurrency:
   group: weekly-collect
   cancel-in-progress: false
-
-env:
-  PROJECT_ID: gen-lang-client-0405402450
-  REGION: us-central1
-  SERVICE: burgerprice-web
 
 jobs:
   preview:
@@ -27,7 +26,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      id-token: write
     steps:
       - name: Validate input
         env:
@@ -35,35 +33,30 @@ jobs:
         run: |
           [[ "${SLUGS}" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || { echo "bad slugs"; exit 1; }
 
-      - name: Authenticate to Google Cloud (WIF)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
       - name: Dry-run preview per city
         env:
           GH_CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SLUGS: ${{ github.event.inputs.slugs }}
+          INPUT_BASE: ${{ github.event.inputs.base_url }}
         run: |
           set -uo pipefail
           SECRET="${GH_CRON_SECRET:-}"
           if [ -z "${SECRET}" ]; then
-            SECRET="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="${PROJECT_ID}")"
+            echo "::error::CRON_SECRET unavailable. Refusing to skip."
+            exit 1
           fi
           echo "::add-mask::${SECRET}"
-          URL="$(gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
+          BASE="${INPUT_BASE:-https://burgerprice.com}"
+          BASE="${BASE%/}"
           FAIL=0
           IFS=',' read -ra LIST <<< "${SLUGS}"
           for slug in "${LIST[@]}"; do
             echo "=== ${slug}"
             START=$(date +%s)
             HTTP="$(curl -sS -o "/tmp/${slug}.json" -w '%{http_code}' --max-time 300 \
+              -H "Authorization: Bearer ${SECRET}" \
               -H "X-Cron-Secret: ${SECRET}" \
-              "${URL}/api/cron/collect?dry=1&slug=${slug}")"
+              "${BASE}/api/cron/collect?dry=1&slug=${slug}")"
             echo "HTTP ${HTTP} in $(( $(date +%s) - START ))s"
             python3 - "${slug}" <<'PY'
           import json, sys

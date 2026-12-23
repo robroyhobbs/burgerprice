@@ -6,7 +6,7 @@ import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { regenerateWeek, WEEK_RE } from "@/lib/regenerate-week";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 /**
  * POST /api/cron/regenerate?week=YYYY-MM-DD[&dry_run=1][&allow_partial=1]

@@ -4,7 +4,7 @@ import { runConfirmBacklog, runWeeklySend } from "@/lib/newsletter-mailer";
 import { parseTestKind, runTestSend } from "@/lib/newsletter-test-send";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 /**
  * POST /api/cron/newsletter?job=issue|confirm|all[&dry_run=1]

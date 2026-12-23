@@ -8,7 +8,7 @@ import {
   generateIndustryNews,
   generateNewsletter,
 } from "@/lib/deepseek";
-import { createCollectStore } from "@/lib/collect-store";
+import { createCollectStore, type CollectStore } from "@/lib/collect-store";
 import { isRateLimitError, resolveLlmProvider, takeLlmFallbackUsed } from "@/lib/llm";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { recordCollectRun } from "@/lib/collect-runs";
@@ -17,13 +17,28 @@ import {
   COLLECT_BUDGET_ERROR,
   COLLECT_CITY_SPACING_MS,
   COLLECT_RETRY_COOLDOWN_MS,
-  COLLECT_TIME_BUDGET_MS,
+  collectTimeBudgetMs,
   nextCollectAction,
   orderCollectCities,
   shouldRunRetryPass,
 } from "@/lib/collect-budget";
+import { isCollectQueryError, parseCollectQuery } from "@/lib/collect-query";
 import { likeForLikeNationalChange } from "@/lib/national";
 import { liveCitiesForWeek } from "@/lib/city-roster";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+type CollectedCity = {
+  id: string;
+  slug: string;
+  name: string;
+  state: string;
+  bpi: number;
+  change: number | null;
+  cheapest: { restaurant: string; price: number };
+  mostExpensive: { restaurant: string; price: number };
+};
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,7 +62,13 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const parsed = parseCollectQuery(request.nextUrl.searchParams);
+  if (isCollectQueryError(parsed)) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+
   const startedAt = Date.now();
+  const budgetMs = collectTimeBudgetMs();
   try {
     const store = await createCollectStore();
     const cities = await store.listCities();
@@ -60,15 +81,8 @@ export async function GET(request: NextRequest) {
 
     const weekOf = getMonday(new Date()).toISOString().split("T")[0];
 
-    const dry = request.nextUrl.searchParams.get("dry");
-    if (dry === "1" || dry === "true") {
-      const slug = request.nextUrl.searchParams.get("slug")?.trim() ?? "";
-      if (!slug) {
-        return NextResponse.json(
-          { error: "dry=1 requires slug" },
-          { status: 400 },
-        );
-      }
+    if (parsed.dry) {
+      const slug = parsed.slug ?? "";
       const city = cities.find((row) => row.slug === slug);
       if (!city) {
         return NextResponse.json(
@@ -122,26 +136,44 @@ export async function GET(request: NextRequest) {
     // early run can't print them into an earlier week).
     const liveCities = liveCitiesForWeek(cities, weekOf);
 
+    if (parsed.finalizeOnly) {
+      return finalizeWeek({
+        store,
+        liveCities,
+        weekOf,
+        aiProvider,
+        startedAt,
+      });
+    }
+
+    let targetCities = liveCities;
+    if (parsed.slug) {
+      const match = liveCities.find((row) => row.slug === parsed.slug);
+      if (!match) {
+        const known = cities.find((row) => row.slug === parsed.slug);
+        return NextResponse.json(
+          {
+            error: known
+              ? `City ${parsed.slug} is not live for week ${weekOf}`
+              : `No city with slug ${parsed.slug}`,
+          },
+          { status: known ? 400 : 404 },
+        );
+      }
+      targetCities = [match];
+    }
+
     const results: Record<string, number> = {};
     const errors: Record<string, string> = {};
     const fallbacks: Record<string, string> = {};
-    const collectedCities: Array<{
-      id: string;
-      slug: string;
-      name: string;
-      state: string;
-      bpi: number;
-      change: number | null;
-      cheapest: { restaurant: string; price: number };
-      mostExpensive: { restaurant: string; price: number };
-    }> = [];
+    const collectedCities: CollectedCity[] = [];
 
     const presence = new Map<string, boolean>();
-    for (const city of liveCities) {
+    for (const city of targetCities) {
       presence.set(city.id, await store.hasSnapshot(city.id, weekOf));
     }
     const ordered = orderCollectCities(
-      liveCities,
+      targetCities,
       (city) => presence.get(city.id) === true,
     );
     let budgetStopped = false;
@@ -236,6 +268,7 @@ export async function GET(request: NextRequest) {
         presence.get(city.id) === true,
         Date.now() - startedAt,
         budgetStopped,
+        budgetMs,
       );
       if (action === "existing") {
         results[city.slug] = -1; // Already exists
@@ -260,139 +293,30 @@ export async function GET(request: NextRequest) {
     );
     if (
       rateLimited.length > 0 &&
-      shouldRunRetryPass(Date.now() - startedAt, rateLimited.length)
+      shouldRunRetryPass(Date.now() - startedAt, rateLimited.length, budgetMs)
     ) {
       console.log(
         `collect ${weekOf}: retrying ${rateLimited.length} rate-limited cities after cooldown`,
       );
       await sleep(COLLECT_RETRY_COOLDOWN_MS);
       for (const [i, city] of rateLimited.entries()) {
-        if (Date.now() - startedAt >= COLLECT_TIME_BUDGET_MS) break;
+        if (Date.now() - startedAt >= budgetMs) break;
         if (i > 0) await sleep(COLLECT_CITY_SPACING_MS);
         await collectCity(city);
       }
     }
 
-    if (collectedCities.length >= 2) {
-      try {
-        const report = await generateMarketReport({
-          cities: collectedCities,
-        });
-
-        await store.upsertMarketReport({
-          week_of: weekOf,
-          headline: report.headline,
-          summary: report.summary,
-          factors: report.factors,
-        });
-
-        const newsItems = await generateIndustryNews({
-          cities: collectedCities.map((c) => ({
-            name: c.name,
-            state: c.state,
-            bpi: c.bpi,
-          })),
-          weekOf,
-        });
-
-        for (const item of newsItems) {
-          await store.insertIndustryNews(item);
-        }
-      } catch {
-        // Report/news generation failure is non-fatal
-      }
-    }
-
-    let ppStatus = "skipped";
-    if (collectedCities.length >= 1) {
-      try {
-        const { getMinimumWage } = await import("@/lib/wages");
-
-        for (const cityData of collectedCities) {
-          const wage = getMinimumWage(cityData.slug, weekOf);
-          const burgersPerHourValue = wage
-            ? burgersPerHour(wage.min_wage, cityData.bpi)
-            : null;
-          if (!wage || burgersPerHourValue == null) continue;
-
-          await store.upsertPurchasingPower({
-            city_id: cityData.id,
-            week_of: weekOf,
-            min_wage: wage.min_wage,
-            avg_bpi: cityData.bpi,
-            burgers_per_hour: burgersPerHourValue,
-            wage_source: wage.source,
-          });
-        }
-        ppStatus = "computed";
-      } catch {
-        ppStatus = "failed";
-      }
-    }
-
     let newsletterStatus = "skipped";
-    let nationalChangePct: number | null = null;
-    try {
-      const priorWeek = await store.latestPriorWeek(weekOf);
-      if (priorWeek) {
-        const [currentScores, priorScores] = await Promise.all([
-          store.listWeekScores(weekOf),
-          store.listWeekScores(priorWeek),
-        ]);
-        const bySlug = new Map<string, { week_of: string; bpi_score: number }[]>();
-        for (const row of priorScores) {
-          const history = bySlug.get(row.slug) ?? [];
-          history.push({ week_of: priorWeek, bpi_score: row.bpi });
-          bySlug.set(row.slug, history);
-        }
-        for (const row of currentScores) {
-          const history = bySlug.get(row.slug) ?? [];
-          history.push({ week_of: weekOf, bpi_score: row.bpi });
-          bySlug.set(row.slug, history);
-        }
-        nationalChangePct = likeForLikeNationalChange(
-          Array.from(bySlug.entries()).map(([slug, history]) => ({
-            slug,
-            history,
-          })),
-        );
-      }
-    } catch (err) {
-      console.error("like-for-like national change skipped:", err);
-    }
-
-    if (collectedCities.length >= 2) {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          if (await store.hasNewsletter(weekOf)) {
-            newsletterStatus = "exists";
-            break;
-          }
-
-          const newsletter = await generateNewsletter({
-            cities: collectedCities,
-            weekOf,
-            nationalChangePct,
-          });
-
-          await store.insertNewsletter({
-            week_of: weekOf,
-            headline: newsletter.headline,
-            sections: newsletter,
-          });
-
-          newsletterStatus = "generated";
-          revalidatePath("/newsletter");
-          break;
-        } catch {
-          if (attempt === 0) {
-            newsletterStatus = "retrying";
-            await sleep(1000);
-          } else {
-            newsletterStatus = "failed";
-          }
-        }
-      }
+    let ppStatus = "skipped";
+    if (!parsed.skipFinalize) {
+      const finalized = await runWeekFinalization({
+        store,
+        weekOf,
+        cities: collectedCities,
+        skipNewsIfPresent: false,
+      });
+      newsletterStatus = finalized.newsletterStatus;
+      ppStatus = finalized.ppStatus;
     }
 
     revalidatePath("/");
@@ -403,12 +327,12 @@ export async function GET(request: NextRequest) {
     // Return 502 so Cloud Scheduler records a failure (and retries) instead of "Success".
     const landed = collectedCities.length + existing;
     const runStatus =
-      landed === 0 ? "failed" : landed < liveCities.length ? "partial" : "ok";
+      landed === 0 ? "failed" : landed < targetCities.length ? "partial" : "ok";
 
     await recordCollectRun({
       week_of: weekOf,
       status: runStatus,
-      cities_total: liveCities.length,
+      cities_total: targetCities.length,
       cities_collected: collectedCities.length,
       cities_existing: existing,
       results,
@@ -416,7 +340,7 @@ export async function GET(request: NextRequest) {
       duration_ms: Date.now() - startedAt,
     });
     console.log(
-      `collect ${weekOf}: ${runStatus} collected=${collectedCities.length} existing=${existing} total=${liveCities.length} ` +
+      `collect ${weekOf}: ${runStatus} collected=${collectedCities.length} existing=${existing} total=${targetCities.length} ` +
         `results=${JSON.stringify(results)}`,
     );
 
@@ -427,9 +351,11 @@ export async function GET(request: NextRequest) {
       data_mode: store.mode,
       ai_provider: aiProvider,
       cities_collected: collectedCities.length,
-      cities_total: liveCities.length,
+      cities_total: targetCities.length,
       newsletter_status: newsletterStatus,
       purchasing_power_status: ppStatus,
+      skip_finalize: parsed.skipFinalize,
+      ...(parsed.slug ? { slug: parsed.slug } : {}),
       results,
       ...(Object.keys(errors).length > 0 ? { errors } : {}),
       ...(Object.keys(fallbacks).length > 0 ? { llm_fallbacks: fallbacks } : {}),
@@ -440,6 +366,225 @@ export async function GET(request: NextRequest) {
     console.error("Collection failed:", err);
     return NextResponse.json({ error: "Collection failed" }, { status: 500 });
   }
+}
+
+async function citiesFromWeekSnapshots(
+  store: CollectStore,
+  liveCities: Array<{ id: string; slug: string; name: string; state: string }>,
+  weekOf: string,
+): Promise<CollectedCity[]> {
+  const snapshots = await store.listWeekSnapshots(weekOf);
+  const bySlug = new Map(liveCities.map((city) => [city.slug, city]));
+  const out: CollectedCity[] = [];
+  for (const snap of snapshots) {
+    const city = bySlug.get(snap.slug);
+    if (!city) continue;
+    out.push({
+      id: city.id,
+      slug: city.slug,
+      name: city.name,
+      state: city.state,
+      bpi: snap.bpi,
+      change: snap.change,
+      cheapest: snap.cheapest,
+      mostExpensive: snap.mostExpensive,
+    });
+  }
+  return out;
+}
+
+async function runWeekFinalization(opts: {
+  store: CollectStore;
+  weekOf: string;
+  cities: CollectedCity[];
+  skipNewsIfPresent: boolean;
+}): Promise<{ newsletterStatus: string; ppStatus: string }> {
+  const { store, weekOf, cities, skipNewsIfPresent } = opts;
+
+  if (cities.length >= 2) {
+    try {
+      const report = await generateMarketReport({
+        cities,
+      });
+
+      await store.upsertMarketReport({
+        week_of: weekOf,
+        headline: report.headline,
+        summary: report.summary,
+        factors: report.factors,
+      });
+
+      const newsAlready = skipNewsIfPresent
+        ? await store.hasIndustryNews(weekOf)
+        : false;
+      if (!newsAlready) {
+        const newsItems = await generateIndustryNews({
+          cities: cities.map((c) => ({
+            name: c.name,
+            state: c.state,
+            bpi: c.bpi,
+          })),
+          weekOf,
+        });
+
+        for (const item of newsItems) {
+          await store.insertIndustryNews(item);
+        }
+      }
+    } catch {
+      // Report/news generation failure is non-fatal
+    }
+  }
+
+  let ppStatus = "skipped";
+  if (cities.length >= 1) {
+    try {
+      const { getMinimumWage } = await import("@/lib/wages");
+
+      for (const cityData of cities) {
+        const wage = getMinimumWage(cityData.slug, weekOf);
+        const burgersPerHourValue = wage
+          ? burgersPerHour(wage.min_wage, cityData.bpi)
+          : null;
+        if (!wage || burgersPerHourValue == null) continue;
+
+        await store.upsertPurchasingPower({
+          city_id: cityData.id,
+          week_of: weekOf,
+          min_wage: wage.min_wage,
+          avg_bpi: cityData.bpi,
+          burgers_per_hour: burgersPerHourValue,
+          wage_source: wage.source,
+        });
+      }
+      ppStatus = "computed";
+    } catch {
+      ppStatus = "failed";
+    }
+  }
+
+  let newsletterStatus = "skipped";
+  let nationalChangePct: number | null = null;
+  try {
+    const priorWeek = await store.latestPriorWeek(weekOf);
+    if (priorWeek) {
+      const [currentScores, priorScores] = await Promise.all([
+        store.listWeekScores(weekOf),
+        store.listWeekScores(priorWeek),
+      ]);
+      const bySlug = new Map<string, { week_of: string; bpi_score: number }[]>();
+      for (const row of priorScores) {
+        const history = bySlug.get(row.slug) ?? [];
+        history.push({ week_of: priorWeek, bpi_score: row.bpi });
+        bySlug.set(row.slug, history);
+      }
+      for (const row of currentScores) {
+        const history = bySlug.get(row.slug) ?? [];
+        history.push({ week_of: weekOf, bpi_score: row.bpi });
+        bySlug.set(row.slug, history);
+      }
+      nationalChangePct = likeForLikeNationalChange(
+        Array.from(bySlug.entries()).map(([slug, history]) => ({
+          slug,
+          history,
+        })),
+      );
+    }
+  } catch (err) {
+    console.error("like-for-like national change skipped:", err);
+  }
+
+  if (cities.length >= 2) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        if (await store.hasNewsletter(weekOf)) {
+          newsletterStatus = "exists";
+          break;
+        }
+
+        const newsletter = await generateNewsletter({
+          cities,
+          weekOf,
+          nationalChangePct,
+        });
+
+        await store.insertNewsletter({
+          week_of: weekOf,
+          headline: newsletter.headline,
+          sections: newsletter,
+        });
+
+        newsletterStatus = "generated";
+        revalidatePath("/newsletter");
+        break;
+      } catch {
+        if (attempt === 0) {
+          newsletterStatus = "retrying";
+          await sleep(1000);
+        } else {
+          newsletterStatus = "failed";
+        }
+      }
+    }
+  }
+
+  return { newsletterStatus, ppStatus };
+}
+
+async function finalizeWeek(opts: {
+  store: CollectStore;
+  liveCities: Array<{ id: string; slug: string; name: string; state: string }>;
+  weekOf: string;
+  aiProvider: string;
+  startedAt: number;
+}) {
+  const { store, liveCities, weekOf, aiProvider, startedAt } = opts;
+  const weekCities = await citiesFromWeekSnapshots(store, liveCities, weekOf);
+  const finalized = await runWeekFinalization({
+    store,
+    weekOf,
+    cities: weekCities,
+    skipNewsIfPresent: true,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/cities");
+
+  const results: Record<string, number> = {};
+  for (const city of liveCities) {
+    results[city.slug] = weekCities.some((row) => row.slug === city.slug) ? -1 : 0;
+  }
+  const existing = weekCities.length;
+  const runStatus =
+    existing === 0 ? "failed" : existing < liveCities.length ? "partial" : "ok";
+
+  await recordCollectRun({
+    week_of: weekOf,
+    status: runStatus,
+    cities_total: liveCities.length,
+    cities_collected: 0,
+    cities_existing: existing,
+    results,
+    errors: {},
+    duration_ms: Date.now() - startedAt,
+  });
+
+  return NextResponse.json(
+    {
+      status: runStatus === "failed" ? "failed" : "finalized",
+      finalize_only: true,
+      week_of: weekOf,
+      data_mode: store.mode,
+      ai_provider: aiProvider,
+      cities_collected: 0,
+      cities_existing: existing,
+      cities_total: liveCities.length,
+      newsletter_status: finalized.newsletterStatus,
+      purchasing_power_status: finalized.ppStatus,
+      results,
+    },
+    { status: runStatus === "failed" ? 502 : 200 },
+  );
 }
 
 function getMonday(date: Date): Date {

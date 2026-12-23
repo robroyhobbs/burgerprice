@@ -83,6 +83,7 @@ export interface CollectStore {
   insertIndustryNews(row: IndustryNewsInsert): Promise<void>;
   upsertPurchasingPower(row: PurchasingPowerInsert): Promise<void>;
   hasNewsletter(weekOf: string): Promise<boolean>;
+  hasIndustryNews(weekOf: string): Promise<boolean>;
   insertNewsletter(row: NewsletterInsert): Promise<void>;
   /** Overwrite one week's edition in place (same row id). Used by force-regenerate only. */
   replaceNewsletter(row: NewsletterInsert): Promise<void>;
@@ -258,6 +259,15 @@ function createPostgresStore(): CollectStore {
       return res.rows.length > 0;
     },
 
+    async hasIndustryNews(weekOf) {
+      const { query } = await import("./db");
+      const res = await query<{ id: string }>(
+        `SELECT id::text AS id FROM industry_news WHERE week_of = $1::date LIMIT 1`,
+        [weekOf],
+      );
+      return res.rows.length > 0;
+    },
+
     async insertNewsletter(row) {
       const { query } = await import("./db");
       await query(
@@ -422,6 +432,16 @@ async function createSupabaseStore(): Promise<CollectStore> {
         .from("newsletters")
         .select("id")
         .eq("week_of", weekOf)
+        .maybeSingle();
+      return Boolean(data);
+    },
+
+    async hasIndustryNews(weekOf) {
+      const { data } = await supabase
+        .from("industry_news")
+        .select("id")
+        .eq("week_of", weekOf)
+        .limit(1)
         .maybeSingle();
       return Boolean(data);
     },

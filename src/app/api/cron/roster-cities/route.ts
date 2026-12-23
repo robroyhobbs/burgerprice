@@ -4,6 +4,7 @@ import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { runRosterInsert, selectCohort } from "@/lib/roster-insert";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /**
  * POST /api/cron/roster-cities?launch_week=YYYY-MM-DD[&apply=1]
