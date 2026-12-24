@@ -46,7 +46,16 @@ jobs:
             exit 1
           fi
           echo "::add-mask::${SECRET}"
-          BASE="${INPUT_BASE:-https://burgerprice.com}"
+          BASE="${INPUT_BASE:-}"
+          if [ -z "${BASE}" ]; then
+            # Prefer the custom domain; fall back to the Vercel production URL if it is not serving (e.g. DNS mid-cutover).
+            BASE="https://burgerprice.com"
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${BASE}/api/health" || true)"
+            if [ "${CODE}" != "200" ]; then
+              echo "::warning::${BASE}/api/health returned ${CODE}; falling back to https://burger-price-index.vercel.app"
+              BASE="https://burger-price-index.vercel.app"
+            fi
+          fi
           BASE="${BASE%/}"
           FAIL=0
           IFS=',' read -ra LIST <<< "${SLUGS}"
