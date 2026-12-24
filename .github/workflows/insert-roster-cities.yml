@@ -20,7 +20,7 @@ on:
       base_url:
         description: "Production origin to call (no trailing slash)"
         type: string
-        default: "https://burgerprice.com"
+        default: ""  # empty = burgerprice.com, or the Vercel URL if it is not serving
 
 concurrency:
   group: insert-roster-cities
