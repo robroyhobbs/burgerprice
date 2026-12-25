@@ -12,7 +12,9 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        // Share cards live at /api/og. X's crawler obeys robots.txt, so a blanket
+        // /api/ disallow strips the image from every burgerprice.com link on X.
+        allow: ["/", "/api/og"],
         disallow: ["/api/"],
       },
     ],
