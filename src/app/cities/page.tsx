@@ -13,6 +13,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Footer } from "@/components/footer";
 import { ShareStrip } from "@/components/share-strip";
 import { buildBreadcrumbJsonLd, getSiteBaseUrl } from "@/lib/json-ld";
+import { buildCitiesMeta } from "@/lib/cities-meta";
 import {
   buildCitiesCaption,
   citiesOgPath,
@@ -29,32 +30,50 @@ const DESCRIPTION =
   "Compare burger prices across US cities. Find the most and least expensive cities for burgers — weekly BPI rankings, near-me discovery, and city showdowns.";
 const canonical = `${getSiteBaseUrl()}/cities`;
 
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical },
-  openGraph: {
-    title: TITLE,
-    description:
-      "Ranked BPI across US cities. Click through for restaurant prices, trends, and national comparison.",
-    url: canonical,
-    images: [
-      {
-        url: citiesOgPath(),
-        width: 1200,
-        height: 630,
-        alt: "Burger Price Index — all cities share card",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description:
-      "Ranked BPI across US cities. Click through for restaurant prices, trends, and national comparison.",
-    images: [citiesOgPath()],
-  },
-};
+const SHARE_DESCRIPTION =
+  "Ranked BPI across US cities. Click through for restaurant prices, trends, and national comparison.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  let meta: { title: string; description: string } | null = null;
+  try {
+    const cities = await getAllCities();
+    meta = buildCitiesMeta(
+      cities.map((c) => ({
+        name: c.city.name,
+        bpi: c.currentSnapshot?.bpi_score ?? null,
+        weekOf: c.currentSnapshot?.week_of ?? null,
+      })),
+    );
+  } catch {
+    // DB hiccup: keep the static copy.
+  }
+  const title = meta?.title ?? TITLE;
+  const description = meta?.description ?? DESCRIPTION;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description: meta?.description ?? SHARE_DESCRIPTION,
+      url: canonical,
+      images: [
+        {
+          url: citiesOgPath(),
+          width: 1200,
+          height: 630,
+          alt: "Burger Price Index — all cities share card",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: meta?.description ?? SHARE_DESCRIPTION,
+      images: [citiesOgPath()],
+    },
+  };
+}
 
 const FAQ_ITEMS = [
   {
