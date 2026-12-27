@@ -23,7 +23,7 @@ export interface CitiesMeta {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function weekLabel(weekOf: string): string | null {
+export function weekLabel(weekOf: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(weekOf.slice(0, 10));
   if (!m) return null;
   const month = Number(m[2]);

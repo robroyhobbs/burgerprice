@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
+import { buildRankingsMeta } from "@/lib/rankings-meta";
 import { likeForLikeNationalChange } from "@/lib/national";
 import {
   buildBreadcrumbJsonLd,
@@ -65,30 +66,47 @@ const DESCRIPTION =
   "Weekly BPI leaderboard across US cities — national print, biggest movers, and high/low callouts. Bloomberg rigor. Wendy's frostiness.";
 const canonical = `${getSiteBaseUrl()}/rankings`;
 
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical },
-  openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
-    url: canonical,
-    images: [
-      {
-        url: rankingsOgPath(),
-        width: 1200,
-        height: 630,
-        alt: "Burger Price Index — weekly city rankings share card",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [rankingsOgPath()],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  let meta: { title: string; description: string } | null = null;
+  try {
+    const cities = await getAllCities();
+    meta = buildRankingsMeta(
+      cities.map((c) => ({
+        name: c.city.name,
+        bpi: c.currentSnapshot?.bpi_score ?? null,
+        weekOf: c.currentSnapshot?.week_of ?? null,
+      })),
+    );
+  } catch {
+    // DB hiccup: keep the static copy.
+  }
+  const title = meta?.title ?? TITLE;
+  const description = meta?.description ?? DESCRIPTION;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      images: [
+        {
+          url: rankingsOgPath(),
+          width: 1200,
+          height: 630,
+          alt: "Burger Price Index — weekly city rankings share card",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [rankingsOgPath()],
+    },
+  };
+}
 
 const FAQ_ITEMS = [
   {
