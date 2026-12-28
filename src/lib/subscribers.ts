@@ -52,10 +52,26 @@ const DDL = [
 let ensured: Promise<void> | null = null;
 
 /** Create subscriber tables if missing. Memoized per instance; retried on failure. */
+/**
+ * Create subscriber tables if missing. Memoized per instance; retried on failure.
+ * Checks table existence first so least-privilege app roles (non-owners in
+ * Supabase Postgres) do not hit 42501 on CREATE INDEX IF NOT EXISTS when the
+ * schema is already provisioned.
+ */
 export function ensureNewsletterTables(): Promise<void> {
   if (!ensured) {
     ensured = (async () => {
-      for (const stmt of DDL) await query(stmt);
+      const check = await query<{ subs: string | null; sends: string | null }>(
+        `SELECT to_regclass('public.newsletter_subscribers') AS subs,
+                to_regclass('public.newsletter_sends') AS sends`,
+      );
+      const row = check.rows[0];
+      if (!row?.subs || !row?.sends) {
+        for (const stmt of DDL) await query(stmt);
+      } else {
+        // Still clean up smoke-test rows using standard DELETE privilege.
+        await query(DDL[DDL.length - 1]);
+      }
     })().catch((err) => {
       ensured = null;
       throw err;
