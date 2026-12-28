@@ -212,9 +212,11 @@ export async function GET(request: NextRequest) {
         });
 
         // The snapshot is the print. A spotlight failure (often a 429 right
-        // after the research call) must not mark a printed city as failed.
-        try {
-          const spotlight = await generateSpotlight(
+        // after the research call) or a tight Vercel time budget must not mark
+        // a printed city as failed or push the request past the 300s kill.
+        if (Date.now() - startedAt < budgetMs) {
+          try {
+            const spotlight = await generateSpotlight(
             city.name,
             city.state,
             prices,
@@ -227,9 +229,12 @@ export async function GET(request: NextRequest) {
             price: spotlight.price,
             description: spotlight.description,
           });
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          console.error(`collect ${weekOf} ${city.slug} spotlight skipped: ${msg.slice(0, 300)}`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`collect ${weekOf} ${city.slug} spotlight skipped: ${msg.slice(0, 300)}`);
+          }
+        } else {
+          console.warn(`collect ${weekOf} ${city.slug} spotlight skipped: time budget reached (${Date.now() - startedAt}ms)`);
         }
 
         results[city.slug] = bpiScore;

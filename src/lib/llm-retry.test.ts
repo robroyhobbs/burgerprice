@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LLM_MAX_ATTEMPTS, isRateLimitError, llmRetryDelayMs, parseGeminiFallbacks } from "./llm.ts";
+import { LLM_MAX_ATTEMPTS, isRateLimitError, isTimeoutError, isTransientLlmError, llmRetryDelayMs, parseGeminiFallbacks } from "./llm.ts";
 import { COLLECT_TIME_BUDGET_MS, shouldRunRetryPass } from "./collect-budget.ts";
 
 describe("Gemini 429 backoff", () => {
@@ -37,5 +37,10 @@ describe("Gemini 429 backoff", () => {
     assert.deepEqual(parseGeminiFallbacks(""), []);
     assert.deepEqual(parseGeminiFallbacks(undefined), []);
     assert.deepEqual(parseGeminiFallbacks("bad model@x/y"), []);
+  });
+  it("recognizes fetch timeout errors as transient", () => {
+    assert.equal(isTimeoutError(new Error("Gemini generateContent timed out after 90000ms")), true);
+    assert.equal(isTransientLlmError(new Error("Gemini generateContent timed out after 90000ms")), true);
+    assert.equal(isTimeoutError(new Error("Gemini API error 400: bad request")), false);
   });
 });

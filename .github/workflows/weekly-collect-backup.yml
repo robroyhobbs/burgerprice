@@ -120,15 +120,31 @@ jobs:
           PY
 
           FAIL=0
+          FAILED_SLUGS=""
           while IFS= read -r slug; do
             [ -z "${slug}" ] && continue
-            echo "GET ${BASE_URL}/api/cron/collect?slug=${slug}&skip_finalize=1"
-            HTTP="$(curl -sS -o "/tmp/collect-${slug}.json" -w '%{http_code}' --max-time 300 \
-              -H "Authorization: Bearer ${SECRET}" \
-              -H "X-Cron-Secret: ${SECRET}" \
-              "${BASE_URL}/api/cron/collect?slug=${slug}&skip_finalize=1")"
-            echo "HTTP ${HTTP} ${slug}"
-            cat "/tmp/collect-${slug}.json"; echo
+            CITY_OK=0
+            for attempt in 1 2; do
+              echo "GET ${BASE_URL}/api/cron/collect?slug=${slug}&skip_finalize=1 (attempt ${attempt}/2)"
+              : > "/tmp/collect-${slug}.json"
+              CURL_RC=0
+              HTTP="$(curl -sS -o "/tmp/collect-${slug}.json" -w '%{http_code}' --max-time 310 \
+                -H "Authorization: Bearer ${SECRET}" \
+                -H "X-Cron-Secret: ${SECRET}" \
+                "${BASE_URL}/api/cron/collect?slug=${slug}&skip_finalize=1")" || CURL_RC=$?
+              echo "attempt=${attempt} curl_rc=${CURL_RC} HTTP=${HTTP} ${slug}"
+              if [ -s "/tmp/collect-${slug}.json" ]; then
+                cat "/tmp/collect-${slug}.json"; echo
+              fi
+              if [ "${CURL_RC}" = "0" ] && [ "${HTTP}" = "200" ]; then
+                CITY_OK=1
+                break
+              fi
+              if [ "${attempt}" = "1" ]; then
+                echo "::warning::${slug} failed (curl_rc=${CURL_RC}, HTTP=${HTTP}); retrying once after 10s"
+                sleep 10
+              fi
+            done
             python3 - "${slug}" <<'PY'
           import json, sys
           slug = sys.argv[1]
@@ -146,10 +162,15 @@ jobs:
               summary["cities_collected"] = summary.get("cities_collected", 0) + collected
           json.dump(summary, open("/tmp/collect.json", "w"))
           PY
-            if [ "${HTTP}" != "200" ]; then
+            if [ "${CITY_OK}" != "1" ]; then
+              echo "::warning::${slug} failed after 2 attempts; continuing with remaining cities"
               FAIL=1
+              FAILED_SLUGS="${FAILED_SLUGS} ${slug}"
             fi
           done < /tmp/health-slugs.txt
+          if [ -n "${FAILED_SLUGS}" ]; then
+            echo "::warning::Failed slugs:${FAILED_SLUGS}"
+          fi
           echo "city_fail=${FAIL}" >> "${GITHUB_OUTPUT}"
           cat /tmp/collect.json; echo
 

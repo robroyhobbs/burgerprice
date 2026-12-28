@@ -42,11 +42,16 @@ export async function callJsonLlm(
       ? callGeminiJson(systemPrompt, userPrompt)
       : callDeepSeekJson(systemPrompt, userPrompt);
 
-  // Retry transient failures (429 / 5xx / network / empty body). Vertex 429s
-  // are per-minute quota, so back off exponentially with jitter long enough to
-  // cross into the next quota window instead of hammering it.
+  const callStartedAt = Date.now();
+  const callBudgetMs =
+    process.env.VERCEL === "1" ? LLM_VERCEL_CALL_BUDGET_MS : Number.POSITIVE_INFINITY;
+
+  // Retry transient failures (429 / 5xx / network / timeout / empty body).
+  // 429s are per-minute quota, so back off exponentially with jitter long enough
+  // to cross into the next quota window instead of hammering it.
   let lastErr: unknown;
   for (let attempt = 0; attempt < LLM_MAX_ATTEMPTS; attempt++) {
+    if (attempt > 0 && Date.now() - callStartedAt >= callBudgetMs) break;
     try {
       const text = stripJsonFences(await call());
       if (text) return text;
@@ -56,16 +61,24 @@ export async function callJsonLlm(
       if (!isTransientLlmError(err)) throw err;
     }
     if (attempt < LLM_MAX_ATTEMPTS - 1) {
-      await new Promise((r) => setTimeout(r, llmRetryDelayMs(attempt, isRateLimitError(lastErr))));
+      const delay = llmRetryDelayMs(attempt, isRateLimitError(lastErr));
+      if (Date.now() - callStartedAt + delay >= callBudgetMs) break;
+      await new Promise((r) => setTimeout(r, delay));
     }
   }
 
-  // Primary still rate-limited after backoff: try the configured Vertex
-  // fallbacks (e.g. same model on a regional endpoint, then an older model).
+  // Primary still rate-limited or timed out after backoff: try the configured
+  // fallbacks (e.g. same model on a regional endpoint, then an older/lighter model).
   const fallbackNotes: string[] = [];
-  if (provider === "gemini" && isRateLimitError(lastErr)) {
+  if (
+    provider === "gemini" &&
+    (isRateLimitError(lastErr) || isTimeoutError(lastErr)) &&
+    Date.now() - callStartedAt < callBudgetMs
+  ) {
     for (const target of parseGeminiFallbacks(process.env.GEMINI_FALLBACK_TARGETS)) {
+      if (Date.now() - callStartedAt >= callBudgetMs) break;
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (Date.now() - callStartedAt >= callBudgetMs) break;
         try {
           const text = stripJsonFences(await callGeminiJson(systemPrompt, userPrompt, target));
           if (text) {
@@ -128,6 +141,8 @@ export function parseGeminiFallbacks(raw: string | undefined): GeminiTarget[] {
 }
 
 export const LLM_MAX_ATTEMPTS = 4;
+/** Cap retries/fallbacks for a single LLM call on Vercel Hobby (300s hard cap). */
+export const LLM_VERCEL_CALL_BUDGET_MS = 180_000;
 
 /** True for quota / rate-limit failures (HTTP 429, RESOURCE_EXHAUSTED). */
 export function isRateLimitError(err: unknown): boolean {
@@ -151,9 +166,15 @@ export function llmRetryDelayMs(
   return Math.round(exp + exp * 0.5 * random());
 }
 
-function isTransientLlmError(err: unknown): boolean {
+export function isTimeoutError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /timed out after \d+ms/i.test(msg);
+}
+
+export function isTransientLlmError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   if (/API error (429|5\d\d)\b/.test(msg)) return true;
+  if (isTimeoutError(err)) return true;
   // fetch() network failures surface as TypeError("fetch failed")
   return err instanceof TypeError || /fetch failed|ECONNRESET|ETIMEDOUT|socket hang up/i.test(msg);
 }
@@ -274,8 +295,8 @@ async function callGeminiJson(
       headers,
       body: JSON.stringify(body),
     },
-    project ? COLLECT_FETCH_TIMEOUT_MS : undefined,
-    "Vertex generateContent",
+    COLLECT_FETCH_TIMEOUT_MS,
+    project ? "Vertex generateContent" : "Gemini generateContent",
   );
 
   if (!response.ok) {
