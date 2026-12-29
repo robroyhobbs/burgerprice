@@ -20,7 +20,7 @@ interface CandlestickChartProps {
 
 // Colors for multi-city candles
 const CITY_COLORS = [
-  { up: "#dc2626", down: "#16a34a" }, // red up / green down
+  { up: "#ce481e", down: "#137769" }, // red up / green down
   { up: "#c2410c", down: "#0d9488" }, // orange-red up / teal down
   { up: "#be185d", down: "#0891b2" }, // pink up / cyan down
 ];
@@ -171,12 +171,10 @@ export function CandlestickChart({ cities }: CandlestickChartProps) {
     <section className="max-w-7xl mx-auto px-6 py-10">
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-            📊
-          </div>
+
           <div>
             <h2 className="font-headline text-2xl text-ketchup dark:text-mustard leading-none">
-              BPI Candlestick
+              Weekly price range
             </h2>
             <p className="text-xs text-gray-400 mt-1 bpi-number">
               {chartData.length}-week OHLC &middot; body = BPI movement &middot;
@@ -215,12 +213,12 @@ export function CandlestickChart({ cities }: CandlestickChartProps) {
           <div className="flex items-center gap-1.5 text-[10px] text-gray-400 border-l border-gray-200 dark:border-grill-lighter pl-4">
             <span
               className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: "#dc2626" }}
+              style={{ backgroundColor: "#ce481e" }}
             />
             <span>Up</span>
             <span
               className="w-2 h-2 rounded-full ml-1"
-              style={{ backgroundColor: "#16a34a" }}
+              style={{ backgroundColor: "#137769" }}
             />
             <span>Down</span>
           </div>
@@ -236,17 +234,17 @@ export function CandlestickChart({ cities }: CandlestickChartProps) {
           >
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke={isDark ? "#2E2E42" : "#F0F0F0"}
+              stroke={isDark ? "#425458" : "#dedfd7"}
               vertical={false}
             />
             <XAxis
               dataKey="week"
-              tick={{ fontSize: 12, fill: isDark ? "#6B7280" : "#9CA3AF" }}
+              tick={{ fontSize: 12, fill: isDark ? "#b0c5c2" : "#546460" }}
               tickLine={false}
-              axisLine={{ stroke: isDark ? "#2E2E42" : "#E5E5E5" }}
+              axisLine={{ stroke: isDark ? "#425458" : "#E5E5E5" }}
             />
             <YAxis
-              tick={{ fontSize: 12, fill: isDark ? "#6B7280" : "#9CA3AF" }}
+              tick={{ fontSize: 12, fill: isDark ? "#b0c5c2" : "#546460" }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(v) => `$${v}`}
@@ -262,8 +260,8 @@ export function CandlestickChart({ cities }: CandlestickChartProps) {
                   <div
                     className="rounded-2xl p-4 text-sm shadow-xl border"
                     style={{
-                      backgroundColor: isDark ? "#1E1E30" : "#FFFFFF",
-                      borderColor: isDark ? "#2E2E42" : "#E5E7EB",
+                      backgroundColor: isDark ? "#17292b" : "#FFFFFF",
+                      borderColor: isDark ? "#425458" : "#E5E7EB",
                       color: isDark ? "#E5E5E5" : "#1A1A1A",
                     }}
                   >
@@ -335,19 +333,19 @@ export function CandlestickChart({ cities }: CandlestickChartProps) {
                   key={`line-${cityData.city.slug}`}
                   type="monotone"
                   dataKey={`${cityData.city.slug}_close`}
-                  stroke={isDark ? "#9CA3AF" : "#6B7280"}
+                  stroke={isDark ? "#546460" : "#b0c5c2"}
                   strokeWidth={1.5}
                   strokeDasharray="4 3"
                   dot={{
                     r: 3,
-                    fill: isDark ? "#1E1E30" : "#FFFFFF",
+                    fill: isDark ? "#17292b" : "#FFFFFF",
                     stroke: colors.up,
                     strokeWidth: 1.5,
                   }}
                   activeDot={{
                     r: 5,
                     fill: colors.up,
-                    stroke: isDark ? "#1E1E30" : "#FFFFFF",
+                    stroke: isDark ? "#17292b" : "#FFFFFF",
                     strokeWidth: 2,
                   }}
                   isAnimationActive={false}

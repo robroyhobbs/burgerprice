@@ -158,7 +158,7 @@ export function ChainPriceView({
   const wowPct = s.wow?.pct ?? null;
 
   return (
-    <main>
+    <main className="prices-paper">
       <section className="max-w-7xl mx-auto px-6 pt-10 pb-4">
         <Breadcrumbs
           className="mb-4"
@@ -181,7 +181,7 @@ export function ChainPriceView({
           {s.chain.blurb}
         </p>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="metrics grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Tile
             label={`Average · ${s.cityCount} cities`}
             value={money(s.average)}
@@ -250,7 +250,7 @@ export function ChainPriceView({
                       </Link>
                     </th>
                     <td className="px-3 py-3 text-right bpi-number font-bold text-gray-900 dark:text-white">
-                      {money(r.price)}
+                      {money(r.price)}<span className="price-line" aria-hidden><i style={{width:(r.price/Math.max(1,s.high)*100)+"%"}}/></span>
                     </td>
                     <td className="px-3 py-3 text-right bpi-number text-sm text-gray-500 dark:text-gray-400">
                       {diff === 0 ? "—" : `${diff > 0 ? "+" : "-"}$${Math.abs(diff).toFixed(2)}`}

@@ -11,9 +11,7 @@ export function TheSpread({ cheapest, mostExpensive }: TheSpreadProps) {
   return (
     <section className="max-w-7xl mx-auto px-6 py-10">
       <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-          📏
-        </div>
+
         <div>
           <h2 className="font-headline text-2xl text-ketchup dark:text-mustard leading-none">
             The Spread

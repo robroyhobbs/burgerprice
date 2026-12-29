@@ -153,7 +153,7 @@ export default async function NewsletterPage() {
 
   if (!latest) {
     return (
-      <div className="min-h-screen bg-[#080810]">
+      <div className="min-h-screen weekly">
         {jsonLd.map((block, i) => (
           <script
             key={i}
@@ -162,7 +162,7 @@ export default async function NewsletterPage() {
           />
         ))}
         <Header cities={headerCities(cities)} />
-        <main>
+        <main className="weekly-body">
           <div className="py-20 px-6">
             <div className="max-w-4xl mx-auto text-center">
               <Breadcrumbs className="mb-8" crumbs={crumbs} />
@@ -176,7 +176,7 @@ export default async function NewsletterPage() {
             </div>
             <NewsletterForm
               variant="compact"
-              tone="terminal"
+
               source="newsletter"
               className="max-w-4xl mx-auto mt-2 text-left"
             />
@@ -213,7 +213,7 @@ export default async function NewsletterPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#080810]">
+    <div className="min-h-screen weekly">
       {jsonLd.map((block, i) => (
         <script
           key={i}
@@ -222,7 +222,7 @@ export default async function NewsletterPage() {
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main>
+      <main className="weekly-body">
         <div className="py-10 px-6">
           <div className="max-w-4xl mx-auto mb-6">
             <Breadcrumbs crumbs={crumbs} />
@@ -230,7 +230,7 @@ export default async function NewsletterPage() {
 
           <NewsletterForm
             variant="compact"
-            tone="terminal"
+
             source="newsletter"
             className="max-w-4xl mx-auto mb-8"
           />

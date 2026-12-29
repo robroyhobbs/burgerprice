@@ -222,7 +222,7 @@ export default async function CitiesPage({
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main>
+      <main className="directory-paper">
         <PrintDelayNotice weekOf={weekOf} />
         <div className="max-w-7xl mx-auto px-6 pt-6 pb-0">
           <Breadcrumbs
@@ -232,6 +232,17 @@ export default async function CitiesPage({
             ]}
           />
         </div>
+        <Suspense fallback={null}>
+          <CitiesIndex
+            cities={indexCities(cities)}
+            initialSort={initialSort}
+            nationalBpi={
+              nationalCurrent && nationalCurrent.week_of === weekOf
+                ? nationalCurrent.avg_bpi
+                : null
+            }
+          />
+        </Suspense>
         {nationalCurrent && weekOf && (
           <section className="max-w-7xl mx-auto px-6 pt-4 pb-0">
             <ShareStrip
@@ -250,17 +261,7 @@ export default async function CitiesPage({
             />
           </section>
         )}
-        <Suspense fallback={null}>
-          <CitiesIndex
-            cities={indexCities(cities)}
-            initialSort={initialSort}
-            nationalBpi={
-              nationalCurrent && nationalCurrent.week_of === weekOf
-                ? nationalCurrent.avg_bpi
-                : null
-            }
-          />
-        </Suspense>
+
 
         <ChainPriceStrip
           summaries={buildChainSummaries(

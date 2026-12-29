@@ -325,8 +325,9 @@ export default async function Home({ searchParams }: HomeProps) {
         />
       ) : null}
       <Header cities={headerCities(data.cities)} />
-      <main className="space-y-6 md:space-y-10">
+      <main className="home-paper">
         <PrintDelayNotice weekOf={data.weekOf} />
+        <nav className="section-nav" aria-label="Explore the report"><a href="#markets">Markets</a><a href="#city-showdown">Compare cities</a><a href="#charts">Charts &amp; rankings</a><a href="#value">Purchasing power</a><a href="#showdown-faq">FAQ</a></nav>
         {nationalCurrent && <MarketFront board={board} index={nationalCurrent.avg_bpi} expected={data.cities.length} />}
         <details className="max-w-7xl mx-auto px-6"><summary className="cursor-pointer py-3 font-bold">Index history, weekly change and records</summary>
         <NationalBpi
@@ -359,6 +360,40 @@ export default async function Home({ searchParams }: HomeProps) {
           rightPrevRank={rightMove?.prevRank ?? null}
         />
 
+        <div className="feature-pair">
+        <BiggestMovers cities={data.cities} showFullPageLink />
+        <ChainPriceStrip
+          summaries={buildChainSummaries(
+            CHAINS,
+            data.cities.map((c) => ({ city: c.city, history: c.history })),
+          )}
+        />
+        </div>
+        <div id="charts" className="chart-desk">
+        <Leaderboard
+          cities={data.cities}
+          nationalBpi={
+            nationalCurrent &&
+            (!data.weekOf || nationalCurrent.week_of === data.weekOf)
+              ? nationalCurrent.avg_bpi
+              : null
+          }
+        />
+        <CandlestickChart cities={chartCities(trendCities)} />
+        </div>
+        <div className="dispatches">
+        <MarketReport report={data.latestReport} cities={data.cities} />
+        <IndustryNews news={data.news} />
+        </div>
+        <NewsletterForm source="home" />
+        <div className="value-desk" id="value">
+        <TheSpread
+          cheapest={spread.cheapest}
+          mostExpensive={spread.mostExpensive}
+        />
+        <PurchasingPower data={purchasingPower} />
+        </div>
+        <FindYourCity cities={data.cities.map((c) => c.city)} />
         {/* Showdown FAQ — mirrors FAQPage JSON-LD */}
         {homeFaqItems.length > 0 ? (
           <section
@@ -369,7 +404,7 @@ export default async function Home({ searchParams }: HomeProps) {
               id="showdown-faq"
               className="font-headline text-2xl text-ketchup dark:text-mustard mb-6"
             >
-              Showdown FAQ
+              Questions about the index
             </h2>
             <div className="space-y-4">
               {homeFaqItems.map((item) => (
@@ -429,32 +464,6 @@ export default async function Home({ searchParams }: HomeProps) {
           </section>
         ) : null}
 
-        <NewsletterForm source="home" />
-        <BiggestMovers cities={data.cities} showFullPageLink />
-        <ChainPriceStrip
-          summaries={buildChainSummaries(
-            CHAINS,
-            data.cities.map((c) => ({ city: c.city, history: c.history })),
-          )}
-        />
-        <Leaderboard
-          cities={data.cities}
-          nationalBpi={
-            nationalCurrent &&
-            (!data.weekOf || nationalCurrent.week_of === data.weekOf)
-              ? nationalCurrent.avg_bpi
-              : null
-          }
-        />
-        <CandlestickChart cities={chartCities(trendCities)} />
-        <MarketReport report={data.latestReport} cities={data.cities} />
-        <IndustryNews news={data.news} />
-        <TheSpread
-          cheapest={spread.cheapest}
-          mostExpensive={spread.mostExpensive}
-        />
-        <PurchasingPower data={purchasingPower} />
-        <FindYourCity cities={data.cities.map((c) => c.city)} />
       </main>
       <Footer />
     </div>
