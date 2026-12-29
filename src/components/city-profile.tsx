@@ -11,7 +11,7 @@ import {
   type CityTierStanding,
   type PriceTier,
 } from "@/lib/restaurant-utils";
-import { trackedLinkProps } from "@/lib/analytics";
+import { trackEvent, trackedLinkProps } from "@/lib/analytics";
 import { getMinimumWage } from "@/lib/wages";
 import { burgersPerHour } from "@/lib/purchasing-power-rank";
 import {
@@ -54,6 +54,7 @@ export interface PeerCity {
 }
 
 interface CityProfileProps {
+  budget: number;
   data: CityDashboardData;
   nationalAvg: number | null;
   rank: number;
@@ -136,6 +137,7 @@ function ChainBurgerCell({ row }: { row: RawPrice }) {
 }
 
 export function CityProfile({
+  budget,
   data,
   nationalAvg,
   rank,
@@ -154,6 +156,9 @@ export function CityProfile({
 
   // Sort prices by category then price
   const sortedPrices = sortPricesForTable(rawPrices);
+  const flagged = (p:RawPrice) => city.slug==="new-york-ny" && /^(the )?spotted pig$/i.test(p.restaurant.trim());
+  const affordable = sortedPrices.filter(p=>!flagged(p) && p.price>0 && p.price<=budget).sort((a,b)=>a.price-b.price);
+  const budgetUrl = cityShareUrl(city.slug)+"?budget="+budget+"&utm_source=reader&utm_medium=share#budget";
   const rowIds = restaurantAnchorIds(sortedPrices.map((p) => p.restaurant));
   const rowIdFor = (name: string): string | null => {
     const i = sortedPrices.findIndex((p) => p.restaurant === name);
@@ -220,6 +225,7 @@ export function CityProfile({
 
       {/* Hero */}
       <div className="mb-12">
+        <div className="stamp">City market · Weighted index</div>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <h1 className="font-headline text-4xl md:text-6xl text-gray-900 dark:text-white">
             {city.name}
@@ -249,7 +255,7 @@ export function CityProfile({
                 }`}
               >
                 {change > 0 ? "+" : ""}
-                {change.toFixed(1)}% this week
+                {change.toFixed(1)}% index change
               </span>
             )}
             {rank > 0 && (
@@ -260,6 +266,21 @@ export function CityProfile({
           </div>
         </div>
 
+        {sortedPrices.length>0 && <section id="budget" className="local-board">
+          <div className="stamp accent">{currentSnapshot?.week_of.slice(0,10)} · {sortedPrices.length} menu listings</div>
+          <h2>What ${budget} buys in {city.name}</h2>
+          <form action={"/cities/"+city.slug+"#budget"} onSubmit={e=>trackEvent("budget_used",{city:city.slug,budget:Number(new FormData(e.currentTarget).get("budget"))})}>
+            <label>Budget <select name="budget" defaultValue={budget}>{[7,10,15,20,25].map(n=><option value={n} key={n}>${n}</option>)}</select></label>
+            <button className="px-4 py-3 font-bold underline">Apply</button>
+          </form>
+          {sortedPrices.some(flagged) && <p role="note">The published index includes The Spotted Pig, reported closed. Its listing is under review and excluded from these picks.</p>}
+          {affordable.length===0 && <p>No listings within this budget.</p>}
+          {affordable.map(p=><a key={rowIds[sortedPrices.indexOf(p)]} onClick={()=>trackEvent("menu_item_open",{city:city.slug,budget,restaurant:p.restaurant})} href={"#"+rowIds[sortedPrices.indexOf(p)]}>
+            <span>{p.restaurant}<small>{p.burger}</small></span><b>${p.price.toFixed(2)} →</b>
+          </a>)}
+          {sameStore && <p className="mt-4">{sameStore.rows.length} restaurants also appeared in the previous sample. <a href="#same-store">Check the comparison →</a></p>}
+        </section>}
+        {affordable.length>0 && <ShareStrip label="Share this budget" shareUrl={budgetUrl} caption={city.name+" · "+currentSnapshot?.week_of.slice(0,10)+" · "+affordable.length+" burger listings at $"+budget+" or less. "+budgetUrl} />}
         <CityCostAnswer
           sentence={buildCityCostSentence({
             name: city.name,
@@ -927,7 +948,7 @@ export function CityProfile({
               <span className="text-right">Price</span>
               <span className="text-right">Type</span>
             </div>
-            {sortedPrices.map((p, i) => (
+            {sortedPrices.map((p, i) => flagged(p) ? <div key={rowIds[i]} id={rowIds[i]} className="p-5">{p.restaurant} · Closed venue, price under review</div> : (
               <div
                 key={`${p.restaurant}-${i}`}
                 id={rowIds[i]}

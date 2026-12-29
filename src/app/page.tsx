@@ -1,3 +1,5 @@
+import { MarketFront } from "@/components/market-front";
+import { marketBoard } from "@/lib/market-board";
 import Link from "next/link";
 import { cache } from "react";
 import {
@@ -101,10 +103,16 @@ export async function generateMetadata({
   if (raw == null || raw === "") {
     // Explicit images required: a bare openGraph override drops layout images,
     // which left the live homepage without og:image (hurts FB/iMessage/LinkedIn shares).
-    const ogImage = "/api/og";
-    const homeMeta = nationalHomeMeta(await loadHomeDashboard());
-    const title = buildHomeMetaTitle(homeMeta);
-    const description = buildHomeMetaDescription(homeMeta);
+    const data = await loadHomeDashboard();
+    const homeMeta = nationalHomeMeta(data);
+    const {stats,rows} = marketBoard(data.cities);
+    const ogImage = "/api/og?week="+homeMeta.weekOf+"&cities="+rows.length+"&index="+homeMeta.avgBpi;
+    const title = stats?.affordable && rows.length > 1
+      ? "Average Burger Price in the US | What $10 Buys in "+rows.length+" Cities"
+      : buildHomeMetaTitle(homeMeta);
+    const description = stats
+      ? "Compare "+stats.count+" burger listings averaging $"+stats.mean.toFixed(2)+". See what $10 buys by city, compare Big Mac and ShackBurger prices, and explore the weighted index."
+      : buildHomeMetaDescription(homeMeta);
     return {
       title: { absolute: title },
       description,
@@ -281,7 +289,11 @@ export default async function Home({ searchParams }: HomeProps) {
       : [];
   const recordFaq =
     showdownFaqItems.length > 0 ? buildRecordWatchFaq(records) : null;
+  const board = marketBoard(data.cities);
   const averagePriceFaq = buildHomeAveragePriceFaq(nationalHomeMeta(data));
+  if (averagePriceFaq && board.stats && nationalCurrent) {
+    averagePriceFaq.a = "The "+board.stats.count+" menu listings averaged $"+board.stats.mean.toFixed(2)+" for the week of "+data.weekOf+". The tier-weighted index was $"+nationalCurrent.avg_bpi.toFixed(2)+" across "+board.rows.length+" cities.";
+  }
   const homeFaqItems = [
     ...(averagePriceFaq ? [averagePriceFaq] : []),
     ...showdownFaqItems,
@@ -315,6 +327,8 @@ export default async function Home({ searchParams }: HomeProps) {
       <Header cities={headerCities(data.cities)} />
       <main className="space-y-6 md:space-y-10">
         <PrintDelayNotice weekOf={data.weekOf} />
+        {nationalCurrent && <MarketFront board={board} index={nationalCurrent.avg_bpi} expected={data.cities.length} />}
+        <details className="max-w-7xl mx-auto px-6"><summary className="cursor-pointer py-3 font-bold">Index history, weekly change and records</summary>
         <NationalBpi
           history={nationalHistory}
           changePct={nationalChangePct}
@@ -325,7 +339,7 @@ export default async function Home({ searchParams }: HomeProps) {
           recordHighs={records.highs}
           recordLows={records.lows}
         />
-        <NewsletterForm source="home" />
+
         <BpiExplainer
           avgBpi={nationalCurrent?.avg_bpi ?? null}
           changePct={nationalChangePct}
@@ -333,6 +347,7 @@ export default async function Home({ searchParams }: HomeProps) {
           cheapestCity={cheapestCity}
           mostExpensiveCity={mostExpensiveCity}
         />
+        </details>
         <CityShowdown
           cities={showdownCities}
           weekOf={data.weekOf}
@@ -414,6 +429,7 @@ export default async function Home({ searchParams }: HomeProps) {
           </section>
         ) : null}
 
+        <NewsletterForm source="home" />
         <BiggestMovers cities={data.cities} showFullPageLink />
         <ChainPriceStrip
           summaries={buildChainSummaries(

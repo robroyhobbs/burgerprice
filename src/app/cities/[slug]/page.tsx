@@ -36,6 +36,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
 interface CityPageProps {
+  searchParams: Promise<{budget?: string}>;
   params: Promise<{ slug: string }>;
 }
 
@@ -85,7 +86,8 @@ export async function generateStaticParams() {
   return slugs.map((slug) => ({ slug }));
 }
 
-export default async function CityPage({ params }: CityPageProps) {
+export default async function CityPage({ params, searchParams }: CityPageProps) {
+  const requested = Number((await searchParams).budget);
   const { slug } = await params;
 
   // Validate slug format
@@ -188,6 +190,7 @@ export default async function CityPage({ params }: CityPageProps) {
       <main>
         <PrintDelayNotice weekOf={snap?.week_of ?? null} />
         <CityProfile
+          budget={[7,10,15,20,25].includes(requested) ? requested : 10}
           data={cityProfileData(cityData)}
           nationalAvg={nationalAvg}
           rank={rank}

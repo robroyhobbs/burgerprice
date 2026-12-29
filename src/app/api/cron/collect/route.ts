@@ -1,3 +1,4 @@
+import { completeRelease } from "@/lib/release-check";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { calculateBpi, calculateChange, findExtremes } from "@/lib/bpi";
@@ -317,7 +318,7 @@ export async function GET(request: NextRequest) {
       const finalized = await runWeekFinalization({
         store,
         weekOf,
-        cities: collectedCities,
+        cities: await citiesFromWeekSnapshots(store, liveCities, weekOf),
         skipNewsIfPresent: false,
       });
       newsletterStatus = finalized.newsletterStatus;
@@ -405,6 +406,9 @@ async function runWeekFinalization(opts: {
   skipNewsIfPresent: boolean;
 }): Promise<{ newsletterStatus: string; ppStatus: string }> {
   const { store, weekOf, cities, skipNewsIfPresent } = opts;
+  if (!completeRelease(weekOf, cities)) {
+    return { newsletterStatus: "held_incomplete", ppStatus: "held_incomplete" };
+  }
 
   if (cities.length >= 2) {
     try {
