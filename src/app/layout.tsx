@@ -5,6 +5,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import "@/styles/globals.css";
+import "@/styles/edition.css";
 import { GoogleAnalytics } from "@/components/google-analytics";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 import { ThemeProvider } from "@/components/theme-provider";
