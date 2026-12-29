@@ -480,8 +480,8 @@ export function buildChainJsonLd(
 // ---------- Index and llms.txt ----------
 
 export function pricesIndexTitle(summaries: readonly ChainSummary[]): string {
-  const names = summaries.map((s) => s.chain.label);
-  const list = names.length > 0 ? `: ${names.join(", ")}` : "";
+  const parts = summaries.map((s) => `${s.chain.label} ${money(s.average)}`);
+  const list = parts.length > 0 ? `: ${parts.join(", ")}` : "";
   return `Chain Burger Prices by City${list} | Burger Price Index`;
 }
 

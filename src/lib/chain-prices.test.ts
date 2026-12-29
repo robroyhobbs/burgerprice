@@ -360,7 +360,7 @@ describe("index page", () => {
   it("builds title, description, FAQ and JSON-LD from the summaries", () => {
     assert.equal(
       pricesIndexTitle(summaries),
-      "Chain Burger Prices by City: Big Mac, ShackBurger | Burger Price Index",
+      "Chain Burger Prices by City: Big Mac $6.19, ShackBurger $8.50 | Burger Price Index",
     );
     assert.match(pricesIndexDescription(summaries), /Big Mac \$6\.19, ShackBurger \$8\.50/);
     const faq = pricesIndexFaqItems(summaries);
