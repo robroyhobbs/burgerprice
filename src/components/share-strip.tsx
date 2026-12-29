@@ -68,7 +68,7 @@ export function ShareStrip({
 
   return (
     <div
-      className={`mt-8 rounded-2xl border border-gray-200 dark:border-grill-lighter bg-white/80 dark:bg-grill-light/80 backdrop-blur-sm px-5 py-4 md:px-6 md:py-5 ${className}`.trim()}
+      className={`share-tools mt-8 rounded-2xl border border-gray-200 dark:border-grill-lighter bg-white/80 dark:bg-grill-light/80 backdrop-blur-sm px-5 py-4 md:px-6 md:py-5 ${className}`.trim()}
     >
       <div className="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-6">
         <div className="min-w-0 flex-1">
@@ -79,9 +79,7 @@ export function ShareStrip({
           >
             {label}
           </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed font-body">
-            {caption}
-          </p>
+          <details className="caption-preview"><summary>Preview caption</summary><p>{caption}</p></details>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">

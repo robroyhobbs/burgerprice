@@ -63,7 +63,7 @@ function TapeSameStoreLine({ read }: { read: TapeSameStoreRead }) {
     read.read === "mix"
       ? { label: "BASKET MIX", cls: "text-yellow-400 border-yellow-500/40" }
       : read.read === "real"
-        ? { label: "REAL MOVE", cls: "text-green-400 border-green-500/40" }
+        ? { label: "CLOSE MATCH", cls: "text-green-400 border-green-500/40" }
         : read.read === "new-basket"
           ? { label: "NEW BASKET", cls: "text-gray-400 border-gray-500/40" }
           : null;
@@ -118,24 +118,18 @@ export function NewsletterEdition({
     : [];
   const mixCount = tapeReads.filter((r) => r.read === "mix").length;
   return (
-    <article className="max-w-4xl mx-auto">
-      {/* Terminal Header */}
-      <div className="bg-[#0a0a14] border border-[#1a3a1a] rounded-t-2xl p-6 md:p-8">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-3 h-3 rounded-full bg-red-500/60" />
-          <div className="w-3 h-3 rounded-full bg-yellow-500/60" />
-          <div className="w-3 h-3 rounded-full bg-green-500/60" />
-          <span className="ml-2 text-[10px] text-green-500/60 font-mono uppercase tracking-widest">
-            BPI Terminal — Weekly Edition
-          </span>
-        </div>
-        <div className="text-[10px] text-green-500/50 font-mono mb-3">
-          {formatDate(weekOf)} &middot; Vol. I &middot; burgerprice.com
-        </div>
+    <article className="issue max-w-4xl mx-auto">
+      <div className="issue-head">
+        <div className="kicker">BPI Weekly · {formatDate(weekOf)}</div>
         <h1 className="font-headline text-2xl md:text-4xl text-green-400 leading-tight">
           {headline}
         </h1>
       </div>
+
+      {/* Market Overview */}
+      <Section title="MARKET OVERVIEW">
+        <Prose text={sections.marketOverview} />
+      </Section>
 
       {shakeup && <BoardShakeupSection shakeup={shakeup} records={records} />}
 
@@ -145,18 +139,13 @@ export function NewsletterEdition({
 
       {sinceTracking && <SinceTrackingSection brief={sinceTracking} />}
 
-      {/* Market Overview */}
-      <Section title="MARKET OVERVIEW" icon="📊">
-        <Prose text={sections.marketOverview} />
-      </Section>
-
       {/* The Tape */}
-      <Section title="THE TAPE" icon="📈">
+      <Section title="THE TAPE">
         <div className="space-y-2">
           {sections.theTape.map((mover) => (
             <div
               key={mover.city}
-              className="flex items-start gap-3 font-mono text-sm"
+              className="issue-mover"
             >
               <span
                 className={`font-bold min-w-[3rem] ${
@@ -182,7 +171,7 @@ export function NewsletterEdition({
         </div>
         {tapeReads.length > 0 && (
           <p className="mt-4 text-[11px] font-mono text-green-500/60 leading-relaxed">
-            🧾 Same-store footnote: {mixCount} of {tapeReads.length} tape moves this
+            Same-store footnote: {mixCount} of {tapeReads.length} tape moves this
             week are mostly basket mix (a 5-pt+ gap between the headline and the
             restaurants priced both weeks).{" "}
             <Link href="/rankings#same-store-board" className="underline hover:text-green-400">
@@ -193,12 +182,12 @@ export function NewsletterEdition({
       </Section>
 
       {/* City Spotlight */}
-      <Section title={`CITY SPOTLIGHT: ${sections.citySpotlight.city.toUpperCase()}`} icon="🏙️">
+      <Section title={`CITY SPOTLIGHT: ${sections.citySpotlight.city.toUpperCase()}`}>
         <Prose text={sections.citySpotlight.narrative} />
       </Section>
 
       {/* Burger of the Week */}
-      <Section title="BURGER OF THE WEEK" icon="🍔">
+      <Section title="BURGER OF THE WEEK">
         <div className="bg-[#0f1a0f] border border-[#1a3a1a] rounded-xl p-5 mb-4">
           <div className="flex items-baseline justify-between mb-2">
             <h4 className="text-green-300 font-bold text-lg font-mono">
@@ -217,7 +206,7 @@ export function NewsletterEdition({
       </Section>
 
       {/* The Spread */}
-      <Section title="THE SPREAD" icon="📏">
+      <Section title="THE SPREAD">
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div className="bg-[#0f1a0f] border border-[#1a3a1a] rounded-xl p-4 text-center">
             <div className="text-[10px] text-green-500/60 font-mono uppercase tracking-widest mb-1">
@@ -252,7 +241,7 @@ export function NewsletterEdition({
       </Section>
 
       {/* Analyst's Corner */}
-      <Section title={`ANALYST'S CORNER: ${sections.analystsCorner.title.toUpperCase()}`} icon="🎩">
+      <Section title={`ANALYST'S CORNER: ${sections.analystsCorner.title.toUpperCase()}`}>
         <Prose text={sections.analystsCorner.essay} />
       </Section>
 
@@ -286,7 +275,7 @@ function BoardShakeupSection({
   const { climber, slider, held, total } = shakeup;
   const spots = (n: number) => `${n} ${n === 1 ? "spot" : "spots"}`;
   return (
-    <Section title="BOARD SHAKEUP" icon="🏆">
+    <Section title="BOARD SHAKEUP">
       <p className="text-[10px] text-green-500/60 font-mono uppercase tracking-widest mb-3">
         vs the prior available print · week of {since}
       </p>
@@ -329,7 +318,7 @@ function PurchasingPowerSection({ brief }: { brief: PurchasingPowerBrief }) {
   const lines = purchasingPowerBriefTokens(brief);
   if (lines.best.length === 0) return null;
   return (
-    <Section title="PURCHASING POWER" icon="💪">
+    <Section title="PURCHASING POWER">
       <p className="text-sm text-gray-300 leading-relaxed">
         <PurchasingPowerLine tokens={lines.best} />
         {lines.toughest && (
@@ -355,7 +344,7 @@ function MomentumSection({ brief }: { brief: MomentumBrief }) {
   const tokens = momentumBriefTokens(brief);
   if (tokens.length === 0) return null;
   return (
-    <Section title="MOMENTUM" icon="📈">
+    <Section title="MOMENTUM">
       <p className="text-sm text-gray-300 leading-relaxed">
         <MomentumLine tokens={tokens} />
       </p>
@@ -372,7 +361,7 @@ function SinceTrackingSection({ brief }: { brief: SinceTrackingBrief }) {
   const tokens = sinceTrackingBriefTokens(brief);
   if (tokens.length === 0) return null;
   return (
-    <Section title="SINCE TRACKING BEGAN" icon="📜">
+    <Section title="SINCE TRACKING BEGAN">
       <p className="text-sm text-gray-300 leading-relaxed">
         <SinceTrackingLine tokens={tokens} />
       </p>
@@ -482,22 +471,20 @@ function RecordPrintLine({
 
 function Section({
   title,
-  icon,
   children,
 }: {
   title: string;
-  icon: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-[#0d0d1a] border-x border-[#1a3a1a] p-6 md:p-8">
+    <div className="issue-section">
       <div className="flex items-center gap-2 mb-4">
-        <span className="text-lg">{icon}</span>
+
         <h2 className="text-[11px] text-green-500/80 font-mono font-bold uppercase tracking-[0.2em]">
           {title}
         </h2>
       </div>
-      <div className="border-t border-[#1a3a1a] pt-4">{children}</div>
+      <div className="issue-body">{children}</div>
     </div>
   );
 }
@@ -505,7 +492,7 @@ function Section({
 function Prose({ text }: { text: string }) {
   const paragraphs = text.split("\n\n").filter(Boolean);
   return (
-    <div className="space-y-3">
+    <div className="prose-copy">
       {paragraphs.map((p, i) => (
         <p key={i} className="text-sm text-gray-300 leading-relaxed">
           {p}

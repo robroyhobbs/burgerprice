@@ -1,3 +1,4 @@
+import { Header } from "@/components/header";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Footer } from "@/components/footer";
@@ -63,6 +64,7 @@ export default async function ConfirmPage({ searchParams }: Props) {
 
   return (
     <>
+      <Header cities={[]} />
       <main className="min-h-[60vh] flex items-center justify-center px-6 py-20">
         <div className="max-w-md w-full rounded-3xl border border-gray-200 dark:border-grill-lighter bg-white dark:bg-grill-light p-10 text-center shadow-sm">
           <p className="font-mono text-xs tracking-widest text-ketchup mb-4">BPI · NEWSLETTER</p>

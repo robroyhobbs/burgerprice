@@ -328,7 +328,7 @@ export default async function RankingsPage() {
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main>
+      <main className="ranks-paper">
         <PrintDelayNotice weekOf={weekOf} />
         {/* Hero + national print */}
         <section className="max-w-7xl mx-auto px-6 pt-10 pb-4">
@@ -351,7 +351,7 @@ export default async function RankingsPage() {
             cooled off, and where the national average sits this week.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="metrics grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-5">
               <p className="text-[10px] uppercase tracking-widest text-gray-400 font-medium mb-2">
                 National BPI
@@ -459,6 +459,38 @@ export default async function RankingsPage() {
           </section>
         )}
 
+        <nav className="section-nav" aria-label="Rankings sections">
+          <a href="#leaderboard">City standings</a>
+          {tierBoards.length>0 && <a href="#tier-rankings-heading">By tier</a>}
+          {powerBoard?.length && <a href="#purchasing-power">Wages</a>}
+          {momentumBoard?.length && <a href="#momentum">Momentum</a>}
+          <a href="#ranking-faq">FAQ</a>
+        </nav>
+
+        <Leaderboard
+          cities={cities}
+          showFullPageLink={false}
+          nationalBpi={
+            nationalCurrent &&
+            (!weekOf || nationalCurrent.week_of === weekOf)
+              ? nationalCurrent.avg_bpi
+              : null
+          }
+        />
+
+        <div className="max-w-7xl mx-auto px-6 pb-4 -mt-4">
+          <p className="text-xs text-gray-400">
+            Looking for a city?{" "}
+            <Link
+              href="/cities"
+              className="text-ketchup dark:text-mustard hover:underline"
+            >
+              Browse all cities
+            </Link>
+            .
+          </p>
+        </div>
+
         <BiggestMovers cities={cities} />
 
         <SameStoreBoard cities={cities} />
@@ -469,9 +501,7 @@ export default async function RankingsPage() {
             aria-labelledby="tier-rankings-heading"
           >
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-                🍔
-              </div>
+
               <div>
                 <h2
                   id="tier-rankings-heading"
@@ -492,31 +522,6 @@ export default async function RankingsPage() {
           </section>
         )}
 
-        {/* Full leaderboard */}
-        <Leaderboard
-          cities={cities}
-          showFullPageLink={false}
-          nationalBpi={
-            nationalCurrent &&
-            (!weekOf || nationalCurrent.week_of === weekOf)
-              ? nationalCurrent.avg_bpi
-              : null
-          }
-        />
-
-        <div className="max-w-7xl mx-auto px-6 pb-4 -mt-4">
-          <p className="text-xs text-gray-400">
-            Prefer the grid view?{" "}
-            <Link
-              href="/cities"
-              className="text-ketchup dark:text-mustard hover:underline"
-            >
-              Browse all cities
-            </Link>
-            .
-          </p>
-        </div>
-
         <PurchasingPowerBoard rows={powerBoard} />
 
         <MomentumBoard rows={momentumBoard} />
@@ -527,7 +532,7 @@ export default async function RankingsPage() {
         />
 
         {/* FAQ */}
-        <section className="max-w-7xl mx-auto px-6 py-10">
+        <section id="ranking-faq" className="max-w-7xl mx-auto px-6 py-10">
           <h2 className="font-headline text-2xl text-ketchup dark:text-mustard mb-6">
             Rankings FAQ
           </h2>

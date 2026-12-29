@@ -177,8 +177,8 @@ export default async function AboutPage() {
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main>
-        <div className="max-w-3xl mx-auto px-4 py-12">
+      <main className="method-paper">
+        <div className="desk">
           <Breadcrumbs
             className="mb-8"
             crumbs={[
@@ -199,6 +199,15 @@ export default async function AboutPage() {
             />
           </div>
 
+          <div className="method-layout">
+            <nav aria-label="Methodology sections">
+              <p className="kicker">Reference</p>
+              <a href="#methodology">01 · Calculation</a>
+              <a href="#same-store">02 · Same-store prices</a>
+              <a href="#data-sources">03 · Data sources</a>
+              <a href="#methodology-faq">04 · Questions</a>
+              <a href="/data/bpi.csv" download>Download CSV ↓</a>
+            </nav>
           <div className="prose prose-gray dark:prose-invert max-w-none space-y-6 text-sm md:text-base leading-relaxed text-gray-700 dark:text-gray-300">
             <h2 className="font-headline text-xl text-gray-900 dark:text-white">What is the BPI?</h2>
             <p>
@@ -216,6 +225,9 @@ export default async function AboutPage() {
             </p>
 
             <h2 id="methodology" className="font-headline text-xl text-gray-900 dark:text-white">Methodology</h2>
+            <figure aria-label="Index weights" className="weights">
+              <div><b>20%</b> Fast food</div><div><b>40%</b> Casual</div><div><b>40%</b> Premium</div>
+            </figure>
             <p>
               Each week, we survey burger prices from 10-15 restaurants per city across
               three segments:
@@ -374,6 +386,7 @@ export default async function AboutPage() {
               .
             </p>
           </section>
+        </div>
         </div>
       </main>
       <Footer />

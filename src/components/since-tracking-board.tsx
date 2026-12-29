@@ -31,9 +31,7 @@ export function SinceTrackingBoard({
       aria-labelledby="since-tracking-began-heading"
     >
       <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-          📜
-        </div>
+
         <div>
           <h2
             id="since-tracking-began-heading"

@@ -42,14 +42,14 @@ export function ChainPriceStrip({
           All chain prices
         </Link>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="chain-pair">
         {summaries.map((s) => {
           const wow = s.wow?.pct ?? null;
           return (
             <Link
               key={s.chain.slug}
               href={`/prices/${s.chain.slug}`}
-              className="block bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-5 hover:border-ketchup dark:hover:border-mustard transition-colors"
+              className="chain-quote"
             >
               <p className="text-[10px] uppercase tracking-widest text-gray-400 font-medium mb-2">
                 {s.chain.chain} · {s.chain.label} · Week of {formatWeek(s.weekOf)}
@@ -64,6 +64,7 @@ export function ChainPriceStrip({
                 {chainRowLabel(s)}
                 {wow != null ? ` · ${formatChange(wow)} WoW` : ""}
               </p>
+              <div className="chain-range"><span>{money(s.low)}</span><i><b style={{left:(s.high>s.low?(s.average-s.low)/(s.high-s.low)*100:50)+"%"}}/></i><span>{money(s.high)}</span></div>
               <p className="text-xs text-ketchup dark:text-mustard mt-3">
                 Compare {s.chain.label} prices by city &rarr;
               </p>

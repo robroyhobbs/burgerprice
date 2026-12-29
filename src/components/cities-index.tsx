@@ -89,14 +89,14 @@ export function CitiesIndex({
   }
 
   return (
-    <section className="max-w-7xl mx-auto px-6 py-14">
-      <div className="text-center mb-12">
+    <section className="desk directory">
+      <div className="directory-title">
         <h1 className="font-headline text-3xl md:text-5xl text-gray-900 dark:text-white mb-3">
-          All Cities
+          City directory
         </h1>
         <p className="text-gray-500 dark:text-gray-400 max-w-lg mx-auto mb-6">
           Compare burger prices across {cities.length} US cities. Click any city for a full price breakdown.
-          Prefer the table?{" "}
+          Looking for historical movement?{" "}
           <Link href="/rankings" className="text-ketchup dark:text-mustard hover:underline">
             See weekly rankings
           </Link>
@@ -114,10 +114,10 @@ export function CitiesIndex({
       </div>
 
       {/* Search + sort */}
-      <div className="max-w-md mx-auto mb-10 space-y-3">
+      <div className="directory-controls">
         <input
           type="text"
-          placeholder="Search cities..."
+          aria-label="Search by city or state" placeholder="Search by city or state"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full px-5 py-3 rounded-2xl border border-gray-200 dark:border-grill-lighter bg-white dark:bg-grill-light text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-ketchup/30 dark:focus:ring-mustard/30 text-sm"
@@ -158,85 +158,25 @@ export function CitiesIndex({
       {ranked.length === 0 ? (
         <p className="text-center text-gray-400 py-12">No cities found</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {ranked.map((item) => {
-            const bpi = item.currentSnapshot?.bpi_score ?? null;
-            const change = item.currentSnapshot?.change_pct ?? null;
-            const globalRank =
-              rankedByPrice
-                .filter((c) => c.currentSnapshot)
-                .findIndex((c) => c.city.slug === item.city.slug) + 1;
-            const vsNational = vsNationalPct(bpi, nationalBpi);
-            const showNew = isNewCity(trackedPrintCount(item.history));
-
-            return (
-              <Link
-                key={item.city.slug}
-                href={`/cities/${item.city.slug}`}
-                className="group bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 hover:shadow-lg hover:border-ketchup/30 dark:hover:border-mustard/30 transition-all"
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <h3 className="font-headline text-lg text-gray-900 dark:text-white group-hover:text-ketchup dark:group-hover:text-mustard transition-colors">
-                      {item.city.name}
-                    </h3>
-                    <p className="text-xs text-gray-400">{item.city.state}</p>
-                    {showNew ? (
-                      <div className="mt-2">
-                        <NewCityBadge withNote />
-                      </div>
-                    ) : null}
-                  </div>
-                  {globalRank > 0 && (
-                    <span className="bpi-number text-xs font-bold text-gray-300 dark:text-gray-600">
-                      #{globalRank}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-end justify-between">
-                  <span className="bpi-number text-3xl font-bold text-gray-900 dark:text-white">
-                    {bpi !== null ? `$${bpi.toFixed(2)}` : "—"}
-                  </span>
-                  {change !== null && change !== 0 ? (
-                    <span
-                      className={`bpi-number text-sm font-bold ${
-                        change > 0
-                          ? "text-negative dark:text-red-400"
-                          : "text-lettuce dark:text-lettuce-light"
-                      }`}
-                    >
-                      {change > 0 ? "+" : ""}
-                      {change.toFixed(1)}%
-                    </span>
-                  ) : (
-                    <span className="text-gray-300 text-sm">—</span>
-                  )}
-                </div>
-                {vsNational !== null && nationalBpi !== null && (
-                  <p className="mt-3 pt-3 border-t border-gray-100 dark:border-grill-lighter text-xs text-gray-500 dark:text-gray-400">
-                    {Math.abs(vsNational) < 0.05 ? (
-                      <>In line with national ${nationalBpi.toFixed(2)}</>
-                    ) : (
-                      <>
-                        <span
-                          className={`bpi-number font-bold ${
-                            vsNational > 0
-                              ? "text-negative dark:text-red-400"
-                              : "text-lettuce dark:text-lettuce-light"
-                          }`}
-                        >
-                          {Math.abs(vsNational).toFixed(1)}%{" "}
-                          {vsNational > 0 ? "above" : "below"}
-                        </span>{" "}
-                        national ${nationalBpi.toFixed(2)}
-                      </>
-                    )}
-                  </p>
-                )}
-              </Link>
-            );
+        <div className="city-ledger">
+          <div className="legend"><span>Rank</span><span>Market</span><span>Index</span><span>Change</span><span>vs. US</span></div>
+          {ranked.map(item=>{
+            const snap=item.currentSnapshot;
+            const rank=rankedByPrice.indexOf(item)+1;
+            const spread=vsNationalPct(snap?.bpi_score??null,nationalBpi);
+            const signed=(n:number|null)=>n==null?"—":(n>0?"+":"")+n.toFixed(1)+"%";
+            return <Link key={item.city.slug} href={"/cities/"+item.city.slug}>
+              <span>{snap?String(rank).padStart(2,"0"):"—"}</span>
+              <span><strong>{item.city.name}</strong> <small>{item.city.state}</small>
+                {isNewCity(trackedPrintCount(item.history)) && <NewCityBadge/>}
+              </span>
+              <b>{snap?"$"+snap.bpi_score.toFixed(2):"—"}</b>
+              <span className={(snap?.change_pct??0)>0?"rise":(snap?.change_pct??0)<0?"fall":""}>{signed(snap?.change_pct??null)}</span>
+              <span>{signed(spread)}</span>
+            </Link>
           })}
         </div>
+
       )}
 
       {/* Request a City */}

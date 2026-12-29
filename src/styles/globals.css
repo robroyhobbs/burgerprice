@@ -1,24 +1,26 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Burger Price Index Color Palette */
-  --color-ketchup: #8B0000;
+  --color-ketchup: #b63512;
   --color-ketchup-light: #B22222;
-  --color-mustard: #DAA520;
+  --color-mustard: #f89967;
   --color-mustard-light: #F0C040;
-  --color-lettuce: #228B22;
+  --color-lettuce: #126957;
   --color-lettuce-light: #32CD32;
-  --color-negative: #DC143C;
-  --color-paper: #FAF9F6;
+  --color-negative: #b5381b;
+  --color-paper: #faf9f3;
   --color-paper-dark: #F2F0EB;
-  --color-grill: #141420;
-  --color-grill-light: #1E1E30;
-  --color-grill-lighter: #2E2E42;
+  --color-grill: #101e20;
+  --color-grill-light: #182a2d;
+  --color-grill-lighter: #384c50;
 
   /* Font families */
-  --font-headline: "Space Grotesk", sans-serif;
+  --font-headline: Georgia, serif;
   --font-mono: "JetBrains Mono", monospace;
-  --font-body: "Plus Jakarta Sans", sans-serif;
+  --font-body: Arial, sans-serif;
 }
 
 /* Base styles */

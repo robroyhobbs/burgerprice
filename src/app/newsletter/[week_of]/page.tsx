@@ -176,7 +176,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
   const faqJsonLd = buildFaqPageJsonLd(NEWSLETTER_FAQ_ITEMS);
 
   return (
-    <div className="min-h-screen bg-[#080810]">
+    <div className="min-h-screen weekly">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(webpageJsonLd) }}
@@ -190,7 +190,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <Header cities={headerCities(cities)} />
-      <main>
+      <main className="weekly-body">
         <div className="py-10 px-6">
           <div className="max-w-4xl mx-auto mb-6">
             <Breadcrumbs crumbs={crumbs} />
@@ -217,7 +217,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
             <EditionNav older={older} newer={newer} />
             <NewsletterForm
               variant="compact"
-              tone="terminal"
+
               source={issueSubscribeSource(weekKey)}
               className="mt-10"
             />

@@ -70,15 +70,13 @@ export function Leaderboard({
     : null;
 
   return (
-    <section className="max-w-7xl mx-auto px-6 py-10">
+    <section id="leaderboard" className="max-w-7xl mx-auto px-6 py-10">
       <div className="flex items-center justify-between gap-3 mb-8">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-            🏆
-          </div>
+
           <div>
             <h2 className="font-headline text-2xl text-ketchup dark:text-mustard leading-none">
-              National BPI Rankings
+              {showFullPageLink ? "Top five by index" : "National BPI rankings"}
             </h2>
             <p className="text-xs text-gray-400 mt-1">
               {ranked.length} cities tracked &middot; Updated weekly
@@ -97,7 +95,7 @@ export function Leaderboard({
 
       <div className="bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter overflow-hidden">
         {/* Header */}
-        <div className="grid grid-cols-[3rem_1fr_6rem_5rem] md:grid-cols-[3rem_1fr_7rem_6rem] gap-2 px-6 py-3 border-b border-gray-100 dark:border-grill-lighter text-[10px] uppercase tracking-widest text-gray-400 font-medium">
+        <div className="rank-row grid grid-cols-[3rem_1fr_6rem_5rem] md:grid-cols-[3rem_1fr_7rem_6rem] gap-2 px-6 py-3 border-b border-gray-100 dark:border-grill-lighter text-[10px] uppercase tracking-widest text-gray-400 font-medium">
           <span>#</span>
           <span>City</span>
           <span className="text-right">BPI</span>
@@ -105,7 +103,7 @@ export function Leaderboard({
         </div>
 
         {/* Rows */}
-        {ranked.map((item, index) => {
+        {(showFullPageLink ? ranked.slice(0,5) : ranked).map((item, index) => {
           const rank = index + 1;
           const isPositive = item.change !== null && item.change > 0;
           const isNegative = item.change !== null && item.change < 0;
@@ -115,7 +113,7 @@ export function Leaderboard({
             <Link
               key={item.city.slug}
               href={`/cities/${item.city.slug}`}
-              className="grid grid-cols-[3rem_1fr_6rem_5rem] md:grid-cols-[3rem_1fr_7rem_6rem] gap-2 px-6 py-4 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 hover:bg-gray-50 dark:hover:bg-grill transition-colors items-center"
+              className="rank-row grid grid-cols-[3rem_1fr_6rem_5rem] md:grid-cols-[3rem_1fr_7rem_6rem] gap-2 px-6 py-4 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 hover:bg-gray-50 dark:hover:bg-grill transition-colors items-center"
             >
               <span>
                 <span className="bpi-number text-sm font-bold text-gray-300 dark:text-gray-600 block leading-none">

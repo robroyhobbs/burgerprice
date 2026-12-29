@@ -75,6 +75,35 @@ function inceptionTone(delta: number): string {
   return "text-gray-500";
 }
 
+function LocalTrend({ history }: {history:CityDashboardData["history"]}) {
+  const recent=history.slice(-12);
+  if(recent.length<3) return null;
+  const values=recent.map(row=>row.bpi_score);
+  const max=Math.max(...values);
+  const min=Math.min(...values);
+  const week=(date:string)=>Date.parse(date.slice(0,10)+"T00:00:00Z")/604800000;
+  const start=week(recent[0].week_of);
+  const span=week(recent[recent.length-1].week_of)-start;
+  if(!(span>0))return null;
+  const points=recent.map((row,i)=>({
+    label:formatTapeWeek(row.week_of), price:values[i], week:week(row.week_of),
+    x:6+388*(week(row.week_of)-start)/span, y:max===min?42:76-68*(values[i]-min)/(max-min)
+  }));
+  return <figure className="local-trend">
+    <figcaption>Last {points.length} prints · ${min.toFixed(2)} to ${max.toFixed(2)}</figcaption>
+    <svg viewBox="0 0 400 86" role="img" aria-label="City index by week. Missing weeks appear as gaps.">
+      {[8,42,76].map(y=><path key={y} d={"M0 "+y+"h400"} stroke="var(--line)" />)}
+      {points.map((point,i)=><g key={point.week}>
+        {i>0 && point.week-points[i-1].week===1 && <line x1={points[i-1].x} y1={points[i-1].y} x2={point.x} y2={point.y} stroke="var(--teal)" strokeWidth="2.5"/>}
+        <circle cx={point.x} cy={point.y} r={i===points.length-1?5:3} fill={i===points.length-1?"var(--signal)":"var(--teal)"}>
+          <title>{point.label+" · $"+point.price.toFixed(2)}</title>
+        </circle>
+      </g>)}
+    </svg>
+    <div><span>{points[0].label}</span><a href="#local-history">Full chart ↓</a><span>{points[points.length-1].label}</span></div>
+  </figure>;
+}
+
 function CityCostAnswer({ sentence }: { sentence: CityCostSentence | null }) {
   if (!sentence) return null;
   return (
@@ -212,7 +241,7 @@ export function CityProfile({
     wage && bpi != null ? burgersPerHour(wage.min_wage, bpi) : null;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-14">
+    <div className="city-paper desk">
       {/* Breadcrumb — mirrors BreadcrumbList JSON-LD */}
       <Breadcrumbs
         className="mb-8"
@@ -224,7 +253,8 @@ export function CityProfile({
       />
 
       {/* Hero */}
-      <div className="mb-12">
+      <nav aria-label="City sections" className="section-nav">{sortedPrices.length>0 && <><a href="#budget">Budget</a><a href="#menu">Full menu</a></>}{sameStore && sameStoreStory && <a href="#same-store">Same-store check</a>}<a href="#local-history">Price history</a><a href="/rankings">All rankings ↗</a></nav>
+      <div className="city-opening"><div className="city-quote">
         <div className="stamp">City market · Weighted index</div>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <h1 className="font-headline text-4xl md:text-6xl text-gray-900 dark:text-white">
@@ -266,6 +296,21 @@ export function CityProfile({
           </div>
         </div>
 
+        <CityCostAnswer
+          sentence={buildCityCostSentence({
+            name: city.name,
+            slug: city.slug,
+            bpi,
+            changePct: change,
+            weekOf: currentSnapshot?.week_of ?? null,
+            cheapestPrice: currentSnapshot?.cheapest_price ?? null,
+            cheapestRestaurant: currentSnapshot?.cheapest_restaurant ?? null,
+            rank,
+            printedCities: totalCities,
+          })}
+        />
+        <LocalTrend history={data.history} />
+        </div><div>
         {sortedPrices.length>0 && <section id="budget" className="local-board">
           <div className="stamp accent">{currentSnapshot?.week_of.slice(0,10)} · {sortedPrices.length} menu listings</div>
           <h2>What ${budget} buys in {city.name}</h2>
@@ -281,43 +326,266 @@ export function CityProfile({
           {sameStore && <p className="mt-4">{sameStore.rows.length} restaurants also appeared in the previous sample. <a href="#same-store">Check the comparison →</a></p>}
         </section>}
         {affordable.length>0 && <ShareStrip label="Share this budget" shareUrl={budgetUrl} caption={city.name+" · "+currentSnapshot?.week_of.slice(0,10)+" · "+affordable.length+" burger listings at $"+budget+" or less. "+budgetUrl} />}
-        <CityCostAnswer
-          sentence={buildCityCostSentence({
-            name: city.name,
-            slug: city.slug,
-            bpi,
-            changePct: change,
-            weekOf: currentSnapshot?.week_of ?? null,
-            cheapestPrice: currentSnapshot?.cheapest_price ?? null,
-            cheapestRestaurant: currentSnapshot?.cheapest_restaurant ?? null,
-            rank,
-            printedCities: totalCities,
-          })}
-        />
+
       </div>
 
-      <ShareStrip
-        className="!mt-0 mb-8"
-        shareUrl={cityShareUrl(city.slug)}
-        caption={buildCityCaption({
-          name: city.name,
-          state: city.state,
-          slug: city.slug,
-          bpi,
-          changePct: change,
-          rank,
-          totalCities,
-          nationalAvg,
-          // Ladder rank must be the rank this caption prints; otherwise the
-          // prior print isn't comparable and the clause stays off.
-          prevRank:
-            rankLadder != null && rankLadder.rank === rank
-              ? rankLadder.prevRank
-              : null,
-        })}
-        label="Share this city"
-      />
+      </div>
+      {/* Restaurant Price Table */}
+      {sortedPrices.length > 0 ? (
+        <section id="menu" className="menu-table">
+          <div className="flex items-center gap-3 mb-6">
 
+            <div>
+              <h2 className="font-headline text-2xl text-ketchup dark:text-mustard leading-none">
+                Restaurant Prices
+              </h2>
+              <p className="text-xs text-gray-400 mt-1">
+                {sortedPrices.length} restaurants sampled this week
+              </p>
+            </div>
+          </div>
+
+          {tierSummary.length > 0 && (
+            <div
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"
+              aria-label={`${city.name} burger prices by tier this week`}
+            >
+              {tierSummary.map((t) => (
+                <div
+                  key={t.tier}
+                  className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter px-5 py-4"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">
+                      {t.label}
+                    </span>
+                    <span className="text-[10px] text-gray-400">
+                      {t.count} {t.count === 1 ? "spot" : "spots"}
+                    </span>
+                  </div>
+                  <div className="bpi-number text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                    ${t.avg.toFixed(2)}
+                    <span className="text-xs font-normal text-gray-400 ml-1">avg</span>
+                  </div>
+                  <div className="bpi-number text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    {t.count > 1
+                      ? `Range ${t.low.toFixed(2)} to ${t.high.toFixed(2)}`
+                      : "Single sample this week"}
+                  </div>
+                  {(() => {
+                    const st = tierStandings[t.tier];
+                    if (!st || st.of < 2) return null;
+                    const flat = Math.abs(st.diffPct) < 0.5;
+                    const tone = flat
+                      ? "text-gray-500 dark:text-gray-400"
+                      : st.diffPct < 0
+                        ? "text-lettuce dark:text-lettuce-light"
+                        : "text-ketchup dark:text-mustard";
+                    return (
+                      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-grill-lighter text-xs">
+                        <div className={`bpi-number font-medium ${tone}`}>
+                          {flat
+                            ? "In line with"
+                            : `${Math.abs(st.diffPct).toFixed(1)}% ${st.diffPct < 0 ? "below" : "above"}`}{" "}
+                          the {st.of}-city avg ($
+                          {st.nationalAvg.toFixed(2)})
+                        </div>
+                        <Link
+                          href="/rankings#tier-rankings-heading"
+                          className="text-gray-400 hover:text-ketchup dark:hover:text-mustard hover:underline"
+                        >
+                          #{st.rank} cheapest of {st.of} for {t.label.toLowerCase()}
+                        </Link>
+                      </div>
+                    );
+                  })()}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter overflow-hidden">
+            <div className="menu-row grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-100 dark:border-grill-lighter text-[10px] uppercase tracking-widest text-gray-400 font-medium">
+              <span>Restaurant</span>
+              <span>Burger</span>
+              <span className="text-right">Price</span>
+              <span className="text-right">Type</span>
+            </div>
+            {sortedPrices.map((p, i) => flagged(p) ? <div key={rowIds[i]} id={rowIds[i]} className="p-5">{p.restaurant} · Closed venue, price under review</div> : (
+              <div
+                key={`${p.restaurant}-${i}`}
+                id={rowIds[i]}
+                className="menu-row grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 items-center scroll-mt-24 target:bg-mustard/10"
+              >
+                <span className="min-w-0 flex flex-col">
+                  <a
+                    href={getRestaurantUrl(
+                      p.restaurant,
+                      city.name,
+                      city.state,
+                      p.website,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    {...trackedLinkProps("outbound_click", city.name, p.restaurant)}
+                    className="text-sm font-medium text-gray-900 dark:text-white truncate hover:text-ketchup dark:hover:text-mustard transition-colors underline decoration-dotted underline-offset-2"
+                  >
+                    {p.restaurant}
+                  </a>
+                  <span className="self-start flex gap-3">
+                  <a
+                    href={getDirectionsUrl(p.restaurant, city.name, city.state)}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={`Get directions to ${p.restaurant}`}
+                    {...trackedLinkProps("directions_click", city.name, p.restaurant)}
+                    className="py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                  >
+                    Directions →
+                  </a>
+                  <a
+                    href={`#${rowIds[i]}`}
+                    aria-label={`Link to ${p.restaurant}'s price`}
+                    title="Link to this price"
+                    className="py-1 text-[10px] uppercase tracking-wider text-gray-300 dark:text-gray-500 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                  >
+                    Link #
+                  </a>
+                  </span>
+                </span>
+                <ChainBurgerCell row={p} />
+                <span className="bpi-number text-sm font-bold text-right text-gray-900 dark:text-white">
+                  ${p.price.toFixed(2)}
+                </span>
+                <span className="text-right">
+                  <span
+                    className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
+                      p.category === "fast_food"
+                        ? "bg-yellow-50 text-yellow-600 dark:bg-yellow-950/30 dark:text-yellow-400"
+                        : p.category === "premium"
+                          ? "bg-purple-50 text-purple-600 dark:bg-purple-950/30 dark:text-purple-400"
+                          : "bg-blue-50 text-blue-600 dark:bg-blue-950/30 dark:text-blue-400"
+                    }`}
+                  >
+                    {p.category === "fast_food"
+                      ? "Fast"
+                      : p.category === "premium"
+                        ? "Premium"
+                        : "Casual"}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <div className="mt-10 text-center py-12 bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter">
+          <p className="text-gray-400 text-lg">No price data yet</p>
+          <p className="text-gray-300 dark:text-gray-500 text-sm mt-2">
+            Data will be collected on the next weekly update
+          </p>
+        </div>
+      )}
+
+      {/* SAME-STORE CHECK — carried-over restaurants only, separates price moves from basket mix */}
+      {sameStore && sameStoreStory && (
+        <div
+          id="same-store"
+          className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 mb-8 scroll-mt-24"
+        >
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-ketchup dark:text-mustard">
+              Same-Store Check
+            </span>
+            <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">
+              {prevWeekLabel} → {curWeekLabel}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 mb-3">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-gray-400">
+                Headline WoW
+              </div>
+              <div className="mt-0.5">
+                <TrendArrow change={change} size="sm" />
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-gray-400">
+                Same-store avg
+              </div>
+              <div className="mt-0.5">
+                {sameStore.avgChangePct == null ? (
+                  <span className="text-sm text-gray-400">n/a</span>
+                ) : (
+                  <TrendArrow change={sameStore.avgChangePct} size="sm" />
+                )}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-gray-400">
+                Basket
+              </div>
+              <div className="mt-0.5 text-sm text-gray-700 dark:text-gray-300">
+                {sameStore.rows.length} carried · {sameStore.newCount} new ·{" "}
+                {sameStore.droppedCount} out
+              </div>
+            </div>
+          </div>
+          <p className="text-sm md:text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed">
+            {sameStoreStory}
+          </p>
+          {sameStore.rows.length > 0 && (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wider text-gray-400 text-left">
+                    <th className="py-2 pr-4 font-medium">Restaurant</th>
+                    <th className="py-2 pr-4 font-medium text-right">{prevWeekLabel}</th>
+                    <th className="py-2 pr-4 font-medium text-right">{curWeekLabel}</th>
+                    <th className="py-2 font-medium text-right">Move</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sameStore.rows.map((row) => (
+                    <tr
+                      key={row.restaurant}
+                      className="border-t border-gray-100 dark:border-grill-lighter"
+                    >
+                      <td className="py-2 pr-4">
+                        <div className="text-gray-900 dark:text-white">{row.restaurant}</div>
+                        <div className="text-xs text-gray-400">
+                          {row.burger}
+                          {row.previousBurger ? ` (was ${row.previousBurger})` : ""}
+                        </div>
+                      </td>
+                      <td className="py-2 pr-4 text-right bpi-number text-gray-500 dark:text-gray-400">
+                        ${row.previous.toFixed(2)}
+                      </td>
+                      <td className="py-2 pr-4 text-right bpi-number text-gray-900 dark:text-white">
+                        ${row.current.toFixed(2)}
+                      </td>
+                      <td className="py-2 text-right">
+                        <TrendArrow change={row.changePct} size="sm" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-3 text-xs text-gray-400">
+            Same-store compares only restaurants priced both weeks. The headline BPI is
+            tier-weighted across the full weekly sample.{" "}
+            <Link href="/about#methodology" className="text-ketchup dark:text-mustard hover:underline">
+              How we print
+            </Link>
+            .
+          </p>
+        </div>
+      )}
+
+      <div className="city-notes">
       {/* National Average Comparison */}
       {diffFromNational !== null && nationalAvg !== null && (
         <div className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 mb-8">
@@ -368,12 +636,18 @@ export function CityProfile({
         </div>
       )}
 
+      </div>
       <NewsletterForm
         variant="compact"
         source={citySubscribeSource(city.slug)}
         className="mb-8"
       />
 
+      <div id="local-history">
+      <CandlestickChart cities={[data]} />
+
+      </div>
+      <div className="city-history">
       {/* ON THE TAPE — recent weeks WoW strip (same history as chart) */}
       {tapePrints.length >= 2 && (
         <div className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 mb-8">
@@ -551,104 +825,7 @@ export function CityProfile({
         </div>
       )}
 
-      {/* SAME-STORE CHECK — carried-over restaurants only, separates price moves from basket mix */}
-      {sameStore && sameStoreStory && (
-        <div
-          id="same-store"
-          className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 mb-8 scroll-mt-24"
-        >
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-ketchup dark:text-mustard">
-              Same-Store Check
-            </span>
-            <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">
-              {prevWeekLabel} → {curWeekLabel}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 mb-3">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-gray-400">
-                Headline WoW
-              </div>
-              <div className="mt-0.5">
-                <TrendArrow change={change} size="sm" />
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-gray-400">
-                Same-store avg
-              </div>
-              <div className="mt-0.5">
-                {sameStore.avgChangePct == null ? (
-                  <span className="text-sm text-gray-400">n/a</span>
-                ) : (
-                  <TrendArrow change={sameStore.avgChangePct} size="sm" />
-                )}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-gray-400">
-                Basket
-              </div>
-              <div className="mt-0.5 text-sm text-gray-700 dark:text-gray-300">
-                {sameStore.rows.length} carried · {sameStore.newCount} new ·{" "}
-                {sameStore.droppedCount} out
-              </div>
-            </div>
-          </div>
-          <p className="text-sm md:text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed">
-            {sameStoreStory}
-          </p>
-          {sameStore.rows.length > 0 && (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-[10px] uppercase tracking-wider text-gray-400 text-left">
-                    <th className="py-2 pr-4 font-medium">Restaurant</th>
-                    <th className="py-2 pr-4 font-medium text-right">{prevWeekLabel}</th>
-                    <th className="py-2 pr-4 font-medium text-right">{curWeekLabel}</th>
-                    <th className="py-2 font-medium text-right">Move</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sameStore.rows.map((row) => (
-                    <tr
-                      key={row.restaurant}
-                      className="border-t border-gray-100 dark:border-grill-lighter"
-                    >
-                      <td className="py-2 pr-4">
-                        <div className="text-gray-900 dark:text-white">{row.restaurant}</div>
-                        <div className="text-xs text-gray-400">
-                          {row.burger}
-                          {row.previousBurger ? ` (was ${row.previousBurger})` : ""}
-                        </div>
-                      </td>
-                      <td className="py-2 pr-4 text-right bpi-number text-gray-500 dark:text-gray-400">
-                        ${row.previous.toFixed(2)}
-                      </td>
-                      <td className="py-2 pr-4 text-right bpi-number text-gray-900 dark:text-white">
-                        ${row.current.toFixed(2)}
-                      </td>
-                      <td className="py-2 text-right">
-                        <TrendArrow change={row.changePct} size="sm" />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="mt-3 text-xs text-gray-400">
-            Same-store compares only restaurants priced both weeks. The headline BPI is
-            tier-weighted across the full weekly sample.{" "}
-            <Link href="/about#methodology" className="text-ketchup dark:text-mustard hover:underline">
-              How we print
-            </Link>
-            .
-          </p>
-        </div>
-      )}
-
+      </div>
       {/* Value Trade / Premium Print (+ BOTW when present) */}
       {currentSnapshot && (
         <div className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 mb-8">
@@ -862,167 +1039,27 @@ export function CityProfile({
         </div>
       )}
 
-      {/* Trend Chart */}
-      <CandlestickChart cities={[data]} />
-
-      {/* Restaurant Price Table */}
-      {sortedPrices.length > 0 ? (
-        <section className="mt-10">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-              🍔
-            </div>
-            <div>
-              <h2 className="font-headline text-2xl text-ketchup dark:text-mustard leading-none">
-                Restaurant Prices
-              </h2>
-              <p className="text-xs text-gray-400 mt-1">
-                {sortedPrices.length} restaurants sampled this week
-              </p>
-            </div>
-          </div>
-
-          {tierSummary.length > 0 && (
-            <div
-              className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"
-              aria-label={`${city.name} burger prices by tier this week`}
-            >
-              {tierSummary.map((t) => (
-                <div
-                  key={t.tier}
-                  className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter px-5 py-4"
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">
-                      {t.label}
-                    </span>
-                    <span className="text-[10px] text-gray-400">
-                      {t.count} {t.count === 1 ? "spot" : "spots"}
-                    </span>
-                  </div>
-                  <div className="bpi-number text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                    ${t.avg.toFixed(2)}
-                    <span className="text-xs font-normal text-gray-400 ml-1">avg</span>
-                  </div>
-                  <div className="bpi-number text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    {t.count > 1
-                      ? `Range $${t.low.toFixed(2)} to $${t.high.toFixed(2)}`
-                      : "Single sample this week"}
-                  </div>
-                  {(() => {
-                    const st = tierStandings[t.tier];
-                    if (!st || st.of < 2) return null;
-                    const flat = Math.abs(st.diffPct) < 0.5;
-                    const tone = flat
-                      ? "text-gray-500 dark:text-gray-400"
-                      : st.diffPct < 0
-                        ? "text-lettuce dark:text-lettuce-light"
-                        : "text-ketchup dark:text-mustard";
-                    return (
-                      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-grill-lighter text-xs">
-                        <div className={`bpi-number font-medium ${tone}`}>
-                          {flat
-                            ? "In line with"
-                            : `${Math.abs(st.diffPct).toFixed(1)}% ${st.diffPct < 0 ? "below" : "above"}`}{" "}
-                          the {st.of}-city avg ($
-                          {st.nationalAvg.toFixed(2)})
-                        </div>
-                        <Link
-                          href="/rankings#tier-rankings-heading"
-                          className="text-gray-400 hover:text-ketchup dark:hover:text-mustard hover:underline"
-                        >
-                          #{st.rank} cheapest of {st.of} for {t.label.toLowerCase()}
-                        </Link>
-                      </div>
-                    );
-                  })()}
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter overflow-hidden">
-            <div className="grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-100 dark:border-grill-lighter text-[10px] uppercase tracking-widest text-gray-400 font-medium">
-              <span>Restaurant</span>
-              <span>Burger</span>
-              <span className="text-right">Price</span>
-              <span className="text-right">Type</span>
-            </div>
-            {sortedPrices.map((p, i) => flagged(p) ? <div key={rowIds[i]} id={rowIds[i]} className="p-5">{p.restaurant} · Closed venue, price under review</div> : (
-              <div
-                key={`${p.restaurant}-${i}`}
-                id={rowIds[i]}
-                className="grid grid-cols-[1fr_1fr_5rem_6rem] gap-2 px-6 py-3 border-b border-gray-50 dark:border-grill-lighter/50 last:border-b-0 items-center scroll-mt-24 target:bg-mustard/10"
-              >
-                <span className="min-w-0 flex flex-col">
-                  <a
-                    href={getRestaurantUrl(
-                      p.restaurant,
-                      city.name,
-                      city.state,
-                      p.website,
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    {...trackedLinkProps("outbound_click", city.name, p.restaurant)}
-                    className="text-sm font-medium text-gray-900 dark:text-white truncate hover:text-ketchup dark:hover:text-mustard transition-colors underline decoration-dotted underline-offset-2"
-                  >
-                    {p.restaurant}
-                  </a>
-                  <span className="self-start flex gap-3">
-                  <a
-                    href={getDirectionsUrl(p.restaurant, city.name, city.state)}
-                    target="_blank"
-                    rel="noopener"
-                    aria-label={`Get directions to ${p.restaurant}`}
-                    {...trackedLinkProps("directions_click", city.name, p.restaurant)}
-                    className="py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
-                  >
-                    Directions →
-                  </a>
-                  <a
-                    href={`#${rowIds[i]}`}
-                    aria-label={`Link to ${p.restaurant}'s price`}
-                    title="Link to this price"
-                    className="py-1 text-[10px] uppercase tracking-wider text-gray-300 dark:text-gray-500 hover:text-ketchup dark:hover:text-mustard transition-colors"
-                  >
-                    Link #
-                  </a>
-                  </span>
-                </span>
-                <ChainBurgerCell row={p} />
-                <span className="bpi-number text-sm font-bold text-right text-gray-900 dark:text-white">
-                  ${p.price.toFixed(2)}
-                </span>
-                <span className="text-right">
-                  <span
-                    className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
-                      p.category === "fast_food"
-                        ? "bg-yellow-50 text-yellow-600 dark:bg-yellow-950/30 dark:text-yellow-400"
-                        : p.category === "premium"
-                          ? "bg-purple-50 text-purple-600 dark:bg-purple-950/30 dark:text-purple-400"
-                          : "bg-blue-50 text-blue-600 dark:bg-blue-950/30 dark:text-blue-400"
-                    }`}
-                  >
-                    {p.category === "fast_food"
-                      ? "Fast"
-                      : p.category === "premium"
-                        ? "Premium"
-                        : "Casual"}
-                  </span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <div className="mt-10 text-center py-12 bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter">
-          <p className="text-gray-400 text-lg">No price data yet</p>
-          <p className="text-gray-300 dark:text-gray-500 text-sm mt-2">
-            Data will be collected on the next weekly update
-          </p>
-        </div>
-      )}
+      <ShareStrip
+        className="!mt-0 mb-8"
+        shareUrl={cityShareUrl(city.slug)}
+        caption={buildCityCaption({
+          name: city.name,
+          state: city.state,
+          slug: city.slug,
+          bpi,
+          changePct: change,
+          rank,
+          totalCities,
+          nationalAvg,
+          // Ladder rank must be the rank this caption prints; otherwise the
+          // prior print isn't comparable and the clause stays off.
+          prevRank:
+            rankLadder != null && rankLadder.rank === rank
+              ? rankLadder.prevRank
+              : null,
+        })}
+        label="Share this city"
+      />
 
       {/* Methodology footnote */}
       <p className="mt-10 text-xs text-gray-400 dark:text-gray-500 leading-relaxed max-w-2xl">

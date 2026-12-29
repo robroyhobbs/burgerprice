@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import {
-  Space_Grotesk,
-  JetBrains_Mono,
-  Plus_Jakarta_Sans,
-} from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import "@/styles/edition.css";
+import "@/styles/paper.css";
 import { GoogleAnalytics } from "@/components/google-analytics";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -14,21 +11,9 @@ import {
   buildWebSiteJsonLd,
 } from "@/lib/json-ld";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-headline",
-  display: "swap",
-});
-
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
-  display: "swap",
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-body",
   display: "swap",
 });
 
@@ -78,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} ${jakarta.variable}`}
+      className={jetbrainsMono.variable}
       suppressHydrationWarning
     >
       <head>

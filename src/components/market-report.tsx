@@ -32,12 +32,12 @@ function SameStoreFootnote({ cities }: { cities: CityDashboardData[] }) {
     <div className="px-8 md:px-10 pb-8">
       <div className="rounded-2xl border border-mustard/30 bg-mustard/5 dark:bg-mustard/10 p-5">
         <p className="text-[10px] uppercase tracking-[0.25em] font-bold text-gray-500 dark:text-gray-400 mb-2">
-          🧾 Same-store footnote
+          Same-store footnote
         </p>
         <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
           {mix.length === 0
-            ? `Every headline move this week tracks the restaurants priced both weeks. The menu boards did the moving.`
-            : `${mix.length} of ${rows.length} city headline moves this week are mostly basket mix, not menu-board changes.`}{" "}
+            ? `Each city index changed by less than five percentage points more or less than the average change at returning restaurants.`
+            : `${mix.length} of ${rows.length} city indexes moved at least five percentage points away from the change at returning restaurants.`}{" "}
           Across carried-over spots, burgers moved{" "}
           <span className="bpi-number font-semibold">{signedPct(avgSame)}</span> on
           average per city, vs. a{" "}
@@ -76,9 +76,7 @@ export function MarketReport({ report, cities }: MarketReportProps) {
   return (
     <section className="max-w-7xl mx-auto px-6 py-10">
       <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-ketchup/10 dark:bg-mustard/10 flex items-center justify-center text-lg">
-          📰
-        </div>
+
         <div>
           <h2 className="font-headline text-2xl text-ketchup dark:text-mustard leading-none">
             Market Report
@@ -91,9 +89,9 @@ export function MarketReport({ report, cities }: MarketReportProps) {
 
       <div className="bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter overflow-hidden">
         {/* Headline banner */}
-        <div className="bg-gradient-to-r from-grill to-grill-light dark:from-grill-lighter dark:to-grill px-8 md:px-10 py-8">
+        <div className="report-head">
           <p className="text-[10px] uppercase tracking-[0.25em] text-mustard font-semibold mb-3">
-            Breaking
+            Market analysis
           </p>
           <h3 className="font-headline text-xl md:text-2xl text-white leading-snug">
             {report.headline}
@@ -101,7 +99,7 @@ export function MarketReport({ report, cities }: MarketReportProps) {
         </div>
 
         {/* Summary */}
-        <div className="px-8 md:px-10 py-8">
+        <div className="report-copy">
           <div className="text-base text-gray-600 dark:text-gray-300 leading-relaxed space-y-4">
             {report.summary.split("\n").filter(Boolean).map((paragraph, i) => (
               <p key={i}>{paragraph}</p>

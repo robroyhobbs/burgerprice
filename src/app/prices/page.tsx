@@ -67,7 +67,7 @@ export default async function PricesIndexPage() {
       ))}
       <Header cities={header} />
       <PrintDelayNotice weekOf={weekOf} />
-      <main>
+      <main className="prices-paper">
         <section className="max-w-7xl mx-auto px-6 pt-10 pb-2">
           <Breadcrumbs
             className="mb-4"
@@ -119,7 +119,7 @@ export default async function PricesIndexPage() {
                         </Link>
                       </th>
                       <td className="px-3 py-3 text-right bpi-number font-bold text-gray-900 dark:text-white">
-                        {money(s.average)}
+                        {money(s.average)}<span className="price-line" aria-hidden><i style={{width:(s.average/Math.max(s.high,1)*100)+"%"}}/></span>
                       </td>
                       <td className="px-3 py-3 text-right bpi-number text-sm text-gray-500 dark:text-gray-400">
                         {money(s.low)}–{money(s.high)}

@@ -155,29 +155,9 @@ export function NewsletterForm({
 
   return (
     <section aria-label="Newsletter signup" className="max-w-7xl mx-auto px-6 py-10">
-      <div className="relative overflow-hidden bg-gradient-to-br from-ketchup via-ketchup-light to-ketchup rounded-3xl p-10 md:p-14">
-        {/* Background decoration */}
-        <div className="absolute inset-0 opacity-5">
-          <div className="absolute top-6 right-12 text-[140px] rotate-12">🍔</div>
-          <div className="absolute bottom-6 left-12 text-[100px] -rotate-12">🍔</div>
-        </div>
-
-        <div className="relative text-center">
-          <div className="inline-flex items-center gap-2 bg-white/10 rounded-full px-5 py-2 mb-6">
-            <span className="text-base">📧</span>
-            <span className="text-xs uppercase tracking-widest text-white/80 font-medium">
-              Every Monday
-            </span>
-          </div>
-
-          <h2 className="font-headline text-3xl md:text-4xl text-white mb-4">
-            Get the Weekly BPI Report
-          </h2>
-          <p className="text-base text-white/70 mb-10 max-w-lg mx-auto leading-relaxed">
-            Fresh price data, market analysis, and the Burger of the Week &mdash;
-            delivered before your Monday lunch order.
-          </p>
-
+      <div className="subscribe-band">
+        <div><p className="kicker">The Monday edition</p><h2>BPI Weekly</h2><p>City rankings, menu prices and the week’s biggest surprises.</p></div>
+        <div>
           {status !== "success" ? (
             <form
               onSubmit={handleSubmit}
@@ -236,7 +216,7 @@ export function NewsletterForm({
           </div>
 
           <p className="text-xs text-white/30 mt-6">
-            Free forever. Unsubscribe anytime. No spam, just burgers.
+            Free to join. Unsubscribe anytime.
           </p>
         </div>
       </div>
