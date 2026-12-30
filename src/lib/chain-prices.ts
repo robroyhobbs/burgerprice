@@ -351,7 +351,8 @@ function priceRange(s: ChainSummary): string {
 }
 
 export function chainTitle(s: ChainSummary): string {
-  if (s.chain.slug !== "big-mac" && s.chain.slug !== "shackburger") return `${s.chain.label} Price by City | ${money(s.average)} Estimated Average`;
+  if (s.chain.slug === "big-mac") return `Big Mac Price by City | ${money(s.average)} Average in ${s.cityCount} US Cities`;
+  if (s.chain.slug !== "shackburger") return `${s.chain.label} Price by City | ${money(s.average)} Estimated Average`;
   return `${s.chain.label} Price by City (Week of ${formatWeek(s.weekOf)}): ${priceRange(s)} | Burger Price Index`;
 }
 

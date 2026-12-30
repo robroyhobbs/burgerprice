@@ -188,6 +188,7 @@ export function CityProfile({
   // Sort prices by category then price
   const sortedPrices = sortPricesForTable(rawPrices);
   const flagged = (p:RawPrice) => !!closure(city.slug,p.restaurant);
+  const underTen = sortedPrices.filter(p=>!flagged(p) && p.price>0 && p.price<=10);
   const affordable = sortedPrices.filter(p=>!flagged(p) && p.price>0 && p.price<=budget).sort((a,b)=>a.price-b.price);
   const budgetUrl = cityShareUrl(city.slug)+"?budget="+budget+"&utm_source=reader&utm_medium=share#budget";
   const rowIds = restaurantAnchorIds(sortedPrices.map((p) => p.restaurant));
@@ -299,7 +300,11 @@ export function CityProfile({
         </div>
 
         {currentSnapshot && currentSnapshot.avg_price > 0 && <p className="mt-4">
-          The estimated average burger price in {city.name} is <strong>${currentSnapshot.avg_price.toFixed(2)}</strong> across {currentSnapshot.sample_size} listings, counting each burger equally.
+          The estimated average burger price in {city.name} is <strong>${currentSnapshot.avg_price.toFixed(2)}</strong> across {currentSnapshot.sample_size} listings, counting each burger equally.{" "}
+          {underTen.length>0 && <Link href={"/cities/"+city.slug+"?budget=10#budget"} className="underline"
+            onClick={()=>trackEvent("budget_open",{city:city.slug,budget:10,source:"city_answer"})}>
+            See {underTen.length} {underTen.length===1?"burger":"burgers"} at $10 or less →
+          </Link>}
         </p>}
         <CityCostAnswer
           sentence={buildCityCostSentence({

@@ -133,6 +133,7 @@ ${printLines.join("\n")}
 ## Key pages
 
 - [Home dashboard](${baseUrl}/): national BPI, this week's movers, and the price spread across cities
+- [Weekly burger inflation and affordability](${baseUrl}/burger-inflation) estimates changes, purchasing power and options at $10 or less.
 - [Rankings](${baseUrl}/rankings): every city ranked by current-week BPI, priciest first
 - [All cities](${baseUrl}/cities): the market list with links to each city page
 - [About and methodology](${baseUrl}/about): how prices are sampled and weighted, the same-store check, and the FAQ

@@ -5,6 +5,9 @@ import {closure} from "./quality";
 // Only these editorially selected pages can be fetched. Never follow model URLs.
 // Require the specific item and its menu context, not merely the nearest number.
 export const menuSources = [
+  {slug:"new-york-ny",venue:"Raoul's",url:"https://raouls.com/menu",pattern:/Raoul’s Burger au Poivre with St André cheese, cornichon and pommes frites \* , (\d+(?:\.\d{2})?) dollars Steak au Poivre/gi},
+  {slug:"los-angeles-ca",venue:"The Apple Pan",url:"https://theapplepan.com/menu/",pattern:/(\d+\.\d{2}) HICKORYBURGER Our Original—1945\. Served with our own sauce, mayonnaise, pickles, lettuce\. \1 With melted/gi},
+  {slug:"philadelphia-pa",venue:"Royal Boucherie",url:"https://www.royalboucherie.com/menus/",pattern:/Boucherie Burger apple dijon jam, crispy culatello, brie, arugula, brioche bun, frites \$ (\d+(?:\.\d{2})?)\s/gi, repeated:true},
   {slug:"seattle-wa",venue:"Dick's Drive-In",url:"https://ddir.com/menu",pattern:/Deluxe \$(\d+\.\d{2}) · Two 1\/8[‑-]lb patties, melted cheese, lettuce, chopped pickle, mayonnaise\. Special/gi},
   {slug:"san-francisco-ca",venue:"Marlowe",url:"https://www.marlowesf.com/menu/dinner/",pattern:/Marlowe BURGER caramelized onions, cheddar, bacon, horseradish aioli & fries \$\s*(\d+(?:\.\d{2})?) Burger & BORDEAUX/gi},
   {slug:"new-york-ny",venue:"Minetta Tavern",url:"https://minettatavernny.com/menus/supper",pattern:/Black Label Burger\*?\s*\$\s*(\d+(?:\.\d{2})?)\s+prime dry-aged/gi},
@@ -18,7 +21,10 @@ type Source=typeof menuSources[number];
 export function extractPrice(source:Source,html:string):number|null {
   const text=html.replace(/<!--[\s\S]*?-->/g," ").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ");
   const matches=Array.from(text.matchAll(source.pattern));
-  if(matches.length!==1)return null;
+  if (!matches.length) return null;
+  // Multiple meal periods on one menu may repeat an order. Every price must agree.
+  if (matches.length > 1 && (!("repeated" in source) ||
+      matches.some(m=>Number(m[1])!==Number(matches[0][1])))) return null;
   const value=Number(matches[0][1]);
   return value>=1 && value<=50?value:null;
 }

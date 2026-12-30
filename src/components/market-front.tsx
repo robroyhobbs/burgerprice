@@ -22,13 +22,14 @@ export function MarketFront({board,index,expected}:{board:Board,index:number,exp
     <div className="front-grid">
       <div>
         <div className="stamp accent">Weekly benchmark · {rows.length} US cities {rows.length<expected && "· Partial release"}</div>
-        <h1>What does a burger cost in the US?</h1>
-        <div className="quote"><strong>{dollars(index)}</strong>
-          <div><b>Weighted city estimate</b><p>20% fast food · 40% casual · 40% premium</p>
-          <Link href="/about">How we calculate it →</Link></div>
+        <h1>How much does a burger cost in the US?</h1>
+        <div className="quote"><strong>{dollars(stats?.mean ?? index)}</strong>
+          <div><b>{stats?"Average estimated burger price":"Weighted city estimate"}</b>
+            <p>{stats?stats.count+" listings · Median "+dollars(stats.median):"20% fast food · 40% casual · 40% premium"}</p>
+            <Link href="/about#methodology">How we calculate it →</Link></div>
         </div>
-        {stats && <details><summary>Average estimated price {dollars(stats.mean)} across {stats.count} listings</summary>
-          <p>The median is {dollars(stats.median)}. Each listing counts equally in this average. The index weights restaurant tiers, then gives each city equal weight.</p></details>}
+        {stats && <details><summary>Weighted Burger Price Index · {dollars(index)}</summary>
+          <p>The average counts each listing equally. The index gives fast food 20%, casual 40% and premium 40%, then weights each city equally.</p></details>}
         <div className="picker">
           <select aria-label="Find your city" value={selection} onChange={e=>{select(e.target.value);trackEvent("city_select",{city:e.target.value})}}>
             <option value="">Find your city</option>
@@ -36,7 +37,7 @@ export function MarketFront({board,index,expected}:{board:Board,index:number,exp
           </select>
           <Link className="action" onClick={()=>trackEvent("city_open",{city:selection||"all"})} href={picked?cityUrl(picked.slug)+"#budget":"#markets"}>{picked?"See "+picked.name+" prices":"See city prices"} →</Link>
         </div>
-        {stats && <p>{stats.affordable} listings at $10 or less. {rows.reduce((n,r)=>n+r.checked,0)} of {stats.count} listings have a recorded menu check for this release. <Link className="underline" href="/about#data-sources">Sources</Link></p>}
+        {stats && <p>{stats.affordable} of {rows.reduce((n,r)=>n+r.available.length,0)} eligible listings at $10 or less. {rows.reduce((n,r)=>n+r.checked,0)} of {stats.count} listings have a recorded menu check for this release. <Link className="underline" href="/about#data-sources">Sources</Link></p>}
         <div className="rank-bars" aria-label="Cities ranked by index">
           {rows.map((r,i)=><Link key={r.slug} data-extra={i>=5&&!expanded&&picked!==r} href={cityUrl(r.slug)}>
             <span>{r.name}</span><span className="rail"><i style={{width:r.price/high.price*100+"%"}}/><em style={{left:index/high.price*100+"%"}}/></span>
@@ -51,6 +52,7 @@ export function MarketFront({board,index,expected}:{board:Board,index:number,exp
         {rows.some(r=>r.flagged) && <p className="review-note">Data note · Published totals include listings under review in {rows.filter(r=>r.flagged).length} cities. <Link href="/about#corrections">Read the corrections</Link></p>}
         <p>{high.name} leads the sample at {dollars(high.price)}. {rows.length>1 && <>{low.name} comes in at {dollars(low.price)}. That’s the spread before fries.</>}</p>
         <Link href={rows.length>1?"/?showdown="+high.slug+","+low.slug+"#city-showdown":cityUrl(high.slug)} onClick={()=>trackEvent("compare_start",{source:"brief"})}>Explore the prices →</Link>
+        <p><Link href="/burger-inflation" onClick={()=>trackEvent("report_open",{source:"monday_brief"})}>Read the weekly affordability report →</Link></p>
       </aside>
     </div>
     <section id="markets"><div className="controls"><h2>City markets</h2>

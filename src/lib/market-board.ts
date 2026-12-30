@@ -17,7 +17,7 @@ export function marketBoard(cities: CityDashboardData[]) {
   const stats = n && rows.every(r=>r.complete) ? {
     mean: amounts.reduce((s,v)=>s+Math.round(v*100),0)/100/n,
     median:(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2,
-    count:n, affordable:amounts.filter(v=>v<=10).length
+    count:n, affordable:rows.flatMap(r=>r.available).filter(v=>v<=10).length
   } : null;
   return {rows,stats};
 }

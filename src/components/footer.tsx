@@ -18,6 +18,7 @@ export function Footer() {
         </nav>
         <nav aria-label="Research">
           <strong>Research</strong>
+          <Link href="/burger-inflation">Burger inflation</Link>
           <Link href="/about">Methodology</Link>
           <Link href="/about#data-sources">Data sources</Link>
           <a href="/data/bpi.csv" download>History · CSV ↓</a>

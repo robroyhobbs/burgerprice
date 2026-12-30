@@ -18,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
+    {url: base+"/burger-inflation",changeFrequency:"weekly",priority:0.9},
     {
       url: `${base}/`,
       lastModified: now,

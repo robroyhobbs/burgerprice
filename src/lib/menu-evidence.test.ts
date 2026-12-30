@@ -8,6 +8,9 @@ import {buildSameStoreCheck} from "./same-store.ts";
 import {calculateBpi,weeklyChanges} from "./bpi.ts";
 
 const cases=[
+  ["Raoul’s Burger au Poivre with St André cheese, cornichon and pommes frites * , 32 dollars Steak au Poivre",32],
+  ["10.25 HICKORYBURGER Our Original—1945. Served with our own sauce, mayonnaise, pickles, lettuce. 10.25 With melted",10.25],
+  ["Boucherie Burger apple dijon jam, crispy culatello, brie, arugula, brioche bun, frites $ 22 Entrees",22],
   ["Deluxe $6.45 · Two 1/8‑lb patties, melted cheese, lettuce, chopped pickle, mayonnaise. Special",6.45],
   ["Marlowe BURGER caramelized onions, cheddar, bacon, horseradish aioli & fries $ 27 Burger & BORDEAUX",27],
   ["Black Label Burger* $38 prime dry-aged",38],
@@ -16,11 +19,12 @@ const cases=[
   ["RC Ranch&#8217; Wagyu Beef Burger 25 Dean",25],
   ["Western Burger our signature blend, Veldhuizen Redneck Cheddar, crispy bourbon onions, pickles, BBQ sauce, BBQ ranch mayo, toasted sesame bun 18.95 Texas Plates",18.95]
 ] as const;
-test("all menu parsers require a single contextual match",()=>{
+test("all menu parsers require one unambiguous contextual price",()=>{
   menuSources.forEach((s,i)=>{
     const [sample,price]=cases[i];
     assert.equal(extractPrice(s,sample),price);
-    assert.equal(extractPrice(s,sample+" "+sample),null);
+    assert.equal(extractPrice(s,sample+" "+sample),"repeated" in s?price:null);
+    if ("repeated" in s) assert.equal(extractPrice(s,sample+" "+sample.replace("22","24")),null);
     assert.equal(extractPrice(s,"<script>"+sample+"</script>"),null);
     assert.equal(extractPrice(s,"House special $15"),null);
   });
@@ -42,7 +46,7 @@ test("20 complete panels, 225 unique items, no blocked restaurants or invented s
   }
 });
 test("a missing official price never falls back to a guess",()=>{
-  const rows=assemblePanel("new-york-ny",predictions("new-york-ny"),new Map([["Minetta Tavern",evidence.get("Minetta Tavern")!]]));
+  const rows=assemblePanel("new-york-ny",predictions("new-york-ny"),new Map([...evidence].filter(([name])=>name!=='Gramercy Tavern')));
   assert.equal(rows.some(r=>r.restaurant==="Gramercy Tavern"),false);
   assert.throws(()=>assemblePanel("dallas-tx",predictions("dallas-tx"),new Map()),/held/);
 });
