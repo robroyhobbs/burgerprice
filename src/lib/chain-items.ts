@@ -45,7 +45,7 @@ export const CHAINS: readonly ChainDef[] = [
     minPrice: 2.5,
     maxPrice: 15,
     blurb:
-      "The Big Mac is the most-quoted burger on earth. The Economist built an index on it. We just price it every week, in every city on the board.",
+      "We compare the sandwich alone, excluding meals, delivery fees and app discounts.",
   },
   {
     slug: "shackburger",

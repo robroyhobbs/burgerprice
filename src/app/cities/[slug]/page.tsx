@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: CityPageProps): Promise<Metad
   const meta = cityMetaInput(data, standing);
   const sample = data.currentSnapshot;
   const title = sample?.avg_price && sample.cheapest_price
-    ? "Burger Prices in "+data.city.name+" | $"+sample.avg_price.toFixed(2)+" Avg, From $"+sample.cheapest_price.toFixed(2)
+    ? "Burger Prices in "+(data.city.slug==="new-york-ny"?"New York City":data.city.name)+" | $"+sample.avg_price.toFixed(2)+" Avg, From $"+sample.cheapest_price.toFixed(2)
     : buildCityMetaTitle(meta);
   const description = sample?.avg_price
     ? "A burger in "+data.city.name+" averages an estimated $"+sample.avg_price.toFixed(2)+" across "+sample.sample_size+" listings. Compare menu items, see what $10 buys and check the weighted index of $"+sample.bpi_score.toFixed(2)+"."

@@ -1,3 +1,5 @@
+import { affordability,reportDrafts } from "@/lib/affordability";
+import { getAllCities } from "@/lib/data";
 import { loadChainPageData } from "@/app/prices/loader";
 import { getCurrentWeekOf } from "@/lib/week";
 import { weeklyPack } from "@/lib/weekly-pack";
@@ -19,5 +21,10 @@ export async function GET(request:Request) {
   });
   if(format==="png")return graphic(pack,headers);
   headers.set("Content-Type",format==="md"?"text/markdown; charset=utf-8":"text/csv; charset=utf-8");
-  return new Response(format==="md"?pack.copy:pack.csv,{headers});
+  if(format==="md"){
+    const report=affordability(await getAllCities(),pack.week);
+    if(!report || report.week!==pack.week)return new Response("Report pending",{status:409});
+    return new Response(pack.copy+"\n\n"+reportDrafts(report),{headers});
+  }
+  return new Response(pack.csv,{headers});
 }

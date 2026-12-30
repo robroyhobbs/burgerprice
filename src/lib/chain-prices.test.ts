@@ -247,7 +247,7 @@ describe("copy", () => {
   it("builds the title from live data", () => {
     assert.equal(
       chainTitle(s),
-      "Big Mac Price by City (Week of Dec 7, 2026): $5.79–$6.89 | Burger Price Index",
+      "Big Mac Price by City | $6.19 Average in 3 US Cities",
     );
   });
 
@@ -266,7 +266,7 @@ describe("copy", () => {
       city("boston-ma", { [W2]: 5.99 }),
       city("chicago-il", { [W2]: 5.99 }),
     ])!;
-    assert.match(chainTitle(flat), /: \$5\.99 \|/);
+    assert.match(chainTitle(flat), /\$5\.99 Average/);
     assert.match(chainAnswer(flat), /Every city prints the same price/);
     assert.equal(chainRowLabel(flat), "Every city at $5.99");
   });

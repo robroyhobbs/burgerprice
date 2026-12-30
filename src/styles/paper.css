@@ -308,3 +308,33 @@ section[aria-labelledby="chain-strip-heading"]>div:first-child{flex-wrap:wrap;ro
 .local-board [role=note]{padding-inline-start:16px}
 .weekly-downloads{display:flex;flex-wrap:wrap;align-items:center;width:var(--measure);margin:0 auto 20px;gap:12px 24px;padding:16px 20px;background:var(--wash);border-left:4px solid var(--teal)}
 .weekly-downloads a{color:var(--signal);text-decoration:underline;text-underline-offset:3px}
+.affordability{width:min(1060px,93%);margin:36px auto 55px;color:var(--ink)}
+.affordability h1{font:700 clamp(38px,5.6vw,78px)/1.04 var(--serif);letter-spacing:-.045em;margin:12px 0 28px}
+.affordability h2{font:700 clamp(25px,3vw,41px)/1.1 var(--serif);margin:32px 0 12px}
+.affordability p{max-width:76ch;line-height:1.55;margin:10px 0}
+.affordability a{text-decoration:underline;text-underline-offset:3px}
+.affordability a:hover{color:var(--signal)}
+.aff-lead{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:3px solid var(--ink);margin-bottom:20px}
+.aff-lead section{padding:22px 24px}
+.aff-lead section:first-child{padding-left:0}
+.aff-lead section+section{border-left:1px solid var(--line)}
+.aff-lead h2{font:700 13px Arial;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}
+.aff-lead strong{font:700 clamp(36px,4vw,55px)/1.15 var(--serif);color:var(--signal);letter-spacing:-.04em}
+.affordability table{width:100%;border-collapse:collapse;margin-top:20px;border-top:2px solid}
+.affordability :is(th,td){text-align:right;padding:11px 6px;border-bottom:1px solid var(--line)}
+.affordability th:first-child{text-align:left}
+.affordability td:last-child{width:32%}
+.affordability td span{display:flex;align-items:center;justify-content:end;gap:14px;font-weight:bold}
+.affordability td i{height:8px;background:var(--teal)}
+.affordability tr:hover{background:var(--wash)}
+.affordability .weekly-downloads{width:100%;margin-top:26px}
+@media(max-width:760px){
+ .aff-lead{grid-template-columns:1fr}
+ .aff-lead section,.aff-lead section:first-child{padding:16px 0}
+ .aff-lead section+section{border-left:0;border-top:1px solid var(--line)}
+ .affordability :is(th,td){padding:10px 2px;font:12px Arial;letter-spacing:0;text-transform:none}
+ .affordability td:last-child{width:19%}
+ .affordability td span{gap:4px}
+}
+
+.affordability .aff-note{font:700 clamp(20px,2vw,26px)/1.35 var(--serif);max-width:64ch;padding:14px 20px;border-left:4px solid var(--signal);background:var(--wash)}

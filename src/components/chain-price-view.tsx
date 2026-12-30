@@ -174,12 +174,13 @@ export function ChainPriceView({
         <h1 className="font-headline text-3xl md:text-5xl text-ketchup dark:text-mustard mb-3">
           {label} Price by City
         </h1>
-        <p className="mb-4">Prices are estimates and may vary by location. Check your local pickup menu for today’s price.</p>
+
         <p className="text-gray-600 dark:text-gray-300 max-w-3xl mb-2 leading-relaxed">
           {chainAnswer(s)}
+          {s.chain.slug==="big-mac" && <> The Big Mac comes in under $6 in {s.rows.filter(r=>r.price<6).length} of {s.cityCount} cities.</>}
         </p>
         <p className="text-gray-500 dark:text-gray-400 max-w-3xl mb-8 text-sm">
-          {s.chain.blurb}{" "}<Link className="underline" href="/prices#compare">Compare Big Mac and ShackBurger prices by city →</Link>
+          Estimates vary by location. {s.chain.blurb}{" "}<Link className="underline" href="/prices#compare">Compare Big Mac and ShackBurger prices by city →</Link>
         </p>
 
         <div className="metrics grid grid-cols-2 lg:grid-cols-4 gap-4">
