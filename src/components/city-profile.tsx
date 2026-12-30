@@ -298,6 +298,9 @@ export function CityProfile({
           </div>
         </div>
 
+        {currentSnapshot && currentSnapshot.avg_price > 0 && <p className="mt-4">
+          The estimated average burger price in {city.name} is <strong>${currentSnapshot.avg_price.toFixed(2)}</strong> across {currentSnapshot.sample_size} listings, counting each burger equally.
+        </p>}
         <CityCostAnswer
           sentence={buildCityCostSentence({
             name: city.name,

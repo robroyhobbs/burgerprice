@@ -26,6 +26,8 @@ const {
   pricesIndexFaqItems,
   pricesIndexTitle,
 } = await import("./chain-prices.ts");
+const { weeklyPack } = await import("./weekly-pack.ts");
+const { CITY_ROSTER } = await import("./city-roster.ts");
 const { headerCities } = await import("./header-cities.ts");
 
 const bigMac = chainBySlug("big-mac")!;
@@ -355,6 +357,18 @@ describe("index page", () => {
   it("rounds a total of 16010 cents over 20 cities to $8.01", () => {
     assert.equal(round2(8.004999999999999),8.01);
     assert.equal(round2(8.0049),8);
+  });
+
+  it("holds stale or missing weekly packs and generates a single matched release", () => {
+    const week="2026-12-28";
+    const full=summaries.map((s,i)=>({...s,weekOf:week,rows:CITY_ROSTER.map(c=>({...s.rows[0],name:c.name,slug:c.slug,price:6+i}))}));
+    const pack=weeklyPack(full,week)!;
+    assert.equal(pack.cents,100);
+    assert.equal(pack.csv.trim().split("\n").length,21);
+    assert.match(pack.copy,/chain_gap_20261228/);
+    assert.equal(weeklyPack(full,"2027-01-04"),null);
+    full[0].rows.pop();
+    assert.equal(weeklyPack(full,week),null);
   });
 
   it("pairs the same city and week and calculates exact cents", () => {

@@ -1,0 +1,32 @@
+name: Weekly distribution drafts
+on:
+  schedule:
+    - cron: "43 17 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the current matched release
+        shell: bash
+        run: |
+          set -euo pipefail
+          week=$(date -u -d "$(date -u +%F) -$(( $(date -u +%u) - 1 )) days" +%F)
+          mkdir -p pack
+          for format in csv md png; do
+            curl --fail --silent --show-error --retry 2 --max-time 40 -D headers -o "pack/bpi-$week.$format" "https://burgerprice.com/data/weekly?format=$format"
+            grep -iq "^x-bpi-week: $week" headers
+          done
+          file pack/*.png | grep -q "1080 x 1350"
+          echo "week=$week" >> "$GITHUB_ENV"
+          cat pack/*.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bpi-${{ env.week }}
+          path: pack/
+          retention-days: 60
+          if-no-files-found: error

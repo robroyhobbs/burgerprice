@@ -47,15 +47,15 @@ const NASHVILLE: CityMetaInput = {
   printedCities: 20,
 };
 
-const NY_TITLE = "Burger Prices in New York: Avg $18.66, Cheapest $6.39";
+const NY_TITLE = "Burger Prices in New York: BPI $18.66, Cheapest $6.39";
 const NY_DESCRIPTION =
-  "The average burger in New York costs $18.66 this week (week of Dec 14, 2026), down 15.5% from last week. Cheapest: $6.39 at McDonald's. Ranked #2 of 20 cities.";
+  "The weighted index in New York is $18.66 this week (week of Dec 14, 2026), down 15.5% from last week. Cheapest: $6.39 at McDonald's. Ranked #2 of 20 cities.";
 const NY_SENTENCE =
-  "The average burger in New York costs $18.66 this week (week of Dec 14, 2026), down 15.5% from last week, with the cheapest $6.39 at McDonald's, ranked #2 of 20 cities.";
+  "The weighted index in New York is $18.66 this week (week of Dec 14, 2026), down 15.5% from last week, with the cheapest $6.39 at McDonald's, ranked #2 of 20 cities.";
 
-const NASHVILLE_TITLE = "Burger Prices in Nashville: Avg $11.56, Cheapest $5.49";
+const NASHVILLE_TITLE = "Burger Prices in Nashville: BPI $11.56, Cheapest $5.49";
 const NASHVILLE_DESCRIPTION =
-  "The average burger in Nashville costs $11.56 this week (week of Dec 14, 2026), down 13.0% from last week. Cheapest: $5.49 at McDonald's. Ranked #19 of 20.";
+  "The weighted index in Nashville is $11.56 this week (week of Dec 14, 2026), down 13.0% from last week. Cheapest: $5.49 at McDonald's. Ranked #19 of 20 cities.";
 
 const TITLE_SUFFIX = " | Burger Price Index";
 
@@ -80,11 +80,11 @@ describe("buildCityMetaTitle", () => {
     const description = buildCityMetaDescription(NASHVILLE);
     assert.equal(description, NASHVILLE_DESCRIPTION);
     assert.ok(description.length <= CITY_META_DESCRIPTION_MAX);
-    assert.match(description, /Ranked #19 of 20\.$/);
+    assert.match(buildCityMetaDescription(NASHVILLE, NASHVILLE_DESCRIPTION.length - 1), /Ranked #19 of 20\.$/);
     const faq = buildCityBurgerCostFaq(NASHVILLE);
     assert.ok(faq);
     assert.match(faq.a, /Ranked #19 of 20 cities\.$/);
-    assert.ok(faq.a.length > CITY_META_DESCRIPTION_MAX);
+    assert.equal(faq.a,description);
   });
 
   it("writes Washington as Washington, D.C.", () => {
@@ -97,7 +97,7 @@ describe("buildCityMetaTitle", () => {
     });
     assert.equal(
       title,
-      "Burger Prices in Washington, D.C.: Avg $18.20, Cheapest $8.50",
+      "Burger Prices in Washington, D.C.: BPI $18.20, Cheapest $8.50",
     );
     assert.equal(cityDisplayName("Washington", "washington-dc"), "Washington, D.C.");
     assert.ok(title.length <= CITY_META_TITLE_MAX);
@@ -137,7 +137,7 @@ describe("buildCityMetaTitle", () => {
   it("drops the cheapest clause before it drops the average when a long name still doesn't fit", () => {
     const name = "A".repeat(30);
     const title = buildCityMetaTitle({ ...NEW_YORK, name, slug: "long-city" });
-    assert.equal(title, `Burger Prices in ${name}: Avg $18.66`);
+    assert.equal(title, `Burger Prices in ${name}: BPI $18.66`);
     assert.ok(title.length <= CITY_META_TITLE_MAX);
     assert.equal(title.includes("Cheapest"), false);
   });
@@ -153,7 +153,7 @@ describe("buildCityMetaDescription", () => {
   it("says unchanged or up, and uses the singular when one city printed", () => {
     assert.equal(
       buildCityMetaDescription({ ...NEW_YORK, changePct: 0, rank: 1, printedCities: 1 }),
-      "The average burger in New York costs $18.66 this week (week of Dec 14, 2026), unchanged from last week. Cheapest: $6.39 at McDonald's. Ranked #1 of 1 city.",
+      "The weighted index in New York is $18.66 this week (week of Dec 14, 2026), unchanged from last week. Cheapest: $6.39 at McDonald's. Ranked #1 of 1 city.",
     );
     assert.match(
       buildCityMetaDescription({ ...NEW_YORK, changePct: 3.5 }),
@@ -170,7 +170,7 @@ describe("buildCityMetaDescription", () => {
     });
     assert.equal(
       description,
-      "The average burger in New York costs $18.66 this week. Cheapest: $6.39 at McDonald's.",
+      "The weighted index in New York is $18.66 this week. Cheapest: $6.39 at McDonald's.",
     );
     assert.equal(description.includes("NaN"), false);
     assert.equal(description.includes("Ranked"), false);
@@ -222,7 +222,7 @@ describe("buildCityMetaDescription", () => {
     assert.equal(description.includes("NaN"), false);
     assert.match(
       description,
-      /costs \$18\.66 this week \(week of Dec 14, 2026\)\. Cheapest:/,
+      /is \$18\.66 this week \(week of Dec 14, 2026\)\. Cheapest:/,
     );
   });
 });

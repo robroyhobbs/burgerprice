@@ -67,7 +67,7 @@ main .share-tools{padding:12px 0;margin-block:20px;background:transparent;backdr
 .dispatches:empty{display:none}
 .dispatches>section:only-child{grid-column:1/-1}
 :is(.chart-desk,.feature-pair,.dispatches,.value-desk,.city-paper,.home-paper>details) .max-w-7xl{width:100%;padding:26px 0;min-width:0}
-:is(.chart-desk,.feature-pair,.dispatches)>section+section{border-left:1px solid var(--line);padding-left:30px}
+.home-paper :is(.chart-desk,.feature-pair,.dispatches)>section+section{border-left:1px solid var(--line);padding-left:32px}
 .feature-pair .chain-pair,.chart-desk .grid-cols-2{gap:12px}
 .feature-pair section:first-child .grid{grid-template-columns:1fr}
 .feature-pair .chain-pair{grid-template-columns:1fr}
@@ -179,7 +179,7 @@ main .metrics>div:first-child{border-left:0}
 @media(max-width:1060px){
   .chart-desk,.feature-pair,.dispatches,.power-list{grid-template-columns:1fr;gap:0}
   .feature-pair .chain-pair{grid-template-columns:1fr 1fr}
-  :is(.chart-desk,.feature-pair,.dispatches)>section+section{padding-left:0;border-left:none;border-top:2px solid}
+  .home-paper :is(.chart-desk,.feature-pair,.dispatches)>section+section{padding-left:0;border-left:none;border-top:2px solid}
   .city-opening{gap:22px}
   .subscribe-band{grid-template-columns:1fr;gap:18px}
   .subscribe-band form{margin:0}
@@ -297,3 +297,14 @@ main .metrics>div:first-child{border-left:0}
 .pair-actions select{width:100%;padding:0 3px;font-size:13px}
 .pair-actions button{width:100%}
 }
+
+/* Keep equal space on both sides of each newspaper column rule. */
+@media(min-width:1061px){
+  .home-paper :is(.feature-pair,.chart-desk,.dispatches)>section+section{padding-inline-start:32px}
+  .feature-pair .chain-pair{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+}
+#chain-strip-heading{min-width:0}
+section[aria-labelledby="chain-strip-heading"]>div:first-child{flex-wrap:wrap;row-gap:6px}
+.local-board [role=note]{padding-inline-start:16px}
+.weekly-downloads{display:flex;flex-wrap:wrap;align-items:center;width:var(--measure);margin:0 auto 20px;gap:12px 24px;padding:16px 20px;background:var(--wash);border-left:4px solid var(--teal)}
+.weekly-downloads a{color:var(--signal);text-decoration:underline;text-underline-offset:3px}

@@ -52,12 +52,12 @@ export function ChainPriceStrip({
               className="chain-quote"
             >
               <p className="text-[10px] uppercase tracking-widest text-gray-400 font-medium mb-2">
-                {s.chain.chain} · {s.chain.label} · Week of {formatWeek(s.weekOf)}
+                {s.chain.chain} · {s.chain.item} · Week of {formatWeek(s.weekOf)}
               </p>
               <p className="bpi-number text-3xl font-bold text-gray-900 dark:text-white">
                 {money(s.average)}
                 <span className="text-sm font-normal text-gray-400 ml-2">
-                  avg, {s.cityCount} cities
+                  est. avg, {s.cityCount} cities
                 </span>
               </p>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
@@ -66,7 +66,7 @@ export function ChainPriceStrip({
               </p>
               <div className="chain-range"><span>{money(s.low)}</span><i><b style={{left:(s.high>s.low?(s.average-s.low)/(s.high-s.low)*100:50)+"%"}}/></i><span>{money(s.high)}</span></div>
               <p className="text-xs text-ketchup dark:text-mustard mt-3">
-                Compare {s.chain.label} prices by city &rarr;
+                Compare {s.chain.item} prices&nbsp;&rarr;
               </p>
             </Link>
           );

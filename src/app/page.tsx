@@ -108,10 +108,10 @@ export async function generateMetadata({
     const {stats,rows} = marketBoard(data.cities);
     const ogImage = "/api/og?week="+homeMeta.weekOf+"&cities="+rows.length+"&index="+homeMeta.avgBpi;
     const title = stats?.affordable && rows.length > 1
-      ? "Average Burger Price in the US | What $10 Buys in "+rows.length+" Cities"
+      ? "Average Burger Price in the US | $"+stats.mean.toFixed(2)+" Across "+rows.length+" Cities"
       : buildHomeMetaTitle(homeMeta);
     const description = stats
-      ? "Compare "+stats.count+" burger listings averaging $"+stats.mean.toFixed(2)+". See what $10 buys by city, compare Big Mac and ShackBurger prices, and explore the weighted index."
+      ? "The estimated average burger price is $"+stats.mean.toFixed(2)+" across "+stats.count+" listings. See what $10 buys by city and compare individual burgers with the weighted index."
       : buildHomeMetaDescription(homeMeta);
     return {
       title: { absolute: title },

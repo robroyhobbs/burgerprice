@@ -174,7 +174,7 @@ export function ChainPriceView({
         <h1 className="font-headline text-3xl md:text-5xl text-ketchup dark:text-mustard mb-3">
           {label} Price by City
         </h1>
-        <p className="mb-4">Chain prices are estimates. Historical source labels are unverified. Check the price at your branch before ordering.</p>
+        <p className="mb-4">Prices are estimates and may vary by location. Check your local pickup menu for today’s price.</p>
         <p className="text-gray-600 dark:text-gray-300 max-w-3xl mb-2 leading-relaxed">
           {chainAnswer(s)}
         </p>

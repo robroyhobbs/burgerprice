@@ -32,6 +32,7 @@ export function ChainComparison({rows,week}:{rows:ReturnType<typeof chainPairs>;
     }
   }
   return <section id="compare" className="pair-board">
+    <h2 className="font-headline text-3xl pt-5">Big Mac vs. ShackBurger</h2>
     <div className="pair-lead">
       <div><div className="pair-tag">ShackBurger minus Big Mac · {label}</div>
         <strong>{signed(avg)}</strong>
