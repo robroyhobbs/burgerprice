@@ -5,7 +5,7 @@ import {menuSources,extractPrice,assemblePanel} from "./menu-evidence.ts";
 import {CITY_ROSTER} from "./city-roster.ts";
 import {closure,editionTitle} from "./quality.ts";
 import {buildSameStoreCheck} from "./same-store.ts";
-import {calculateBpi} from "./bpi.ts";
+import {calculateBpi,weeklyChanges} from "./bpi.ts";
 
 const cases=[
   ["Black Label Burger* $38 prime dry-aged",38],
@@ -58,4 +58,12 @@ test("matched series breaks on new items, tiers, or provenance",()=>{
 test("headline uses calculated values",()=>{
   assert.equal(editionTitle(14.939,4.402),"Burger Price Index at $14.94 (+4.4%)");
   assert.equal(editionTitle(14.939,null),"Burger Price Index at $14.94");
+});
+
+test("published levels determine weekly moves without bridging gaps or mutating history",()=>{
+  const history=["2026-01-05","2026-01-12","2026-01-19","2026-02-02"].map((week_of,i)=>({
+    week_of,bpi_score:[10,9,9.9,12][i],change_pct:i===2?null:2
+  }));
+  assert.deepEqual(weeklyChanges(history).map(r=>r.change_pct),[null,-10,10,null]);
+  assert.equal(history[1].change_pct,2);
 });

@@ -303,6 +303,7 @@ export default async function AboutPage() {
               The initial fixed panel contains 225 restaurant and item pairs. We require at least 80% of each city’s planned sample and two listings in each tier. A failed direct menu check leaves a gap. Other panel prices are marked as estimates. The panel change can move the index even when menus stay flat.
             </p>
             <h2 id="corrections" className="font-headline text-xl">Corrections and review</h2>
+            <p>City histories calculate weekly changes from consecutive published scores. The December audit found six conflicting changes and eleven missing changes across 472 consecutive pairs. We recalculated these percentages for display and leave gaps blank where a prior week is absent. The underlying scores are unchanged.</p>
             <p>Week of December 28, 2026 · The final index was $14.94, up 4.4% from $14.31. The newsletter originally reported $15.02 and a 4.0% increase. The original city and national totals remain available for reproducibility. The following listings are under review following closure reports. They are excluded from current recommendations and the replacement panel.</p>
             <ul className="list-disc pl-6">
               {closures.map(([slug,name,url])=><li key={slug+name}><a href={url}>{name} ↗</a> · <Link href={"/cities/"+slug}>{slug.replaceAll("-"," ")}</Link></li>)}
