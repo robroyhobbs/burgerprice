@@ -91,7 +91,7 @@ export function MarketReport({ report, cities }: MarketReportProps) {
         {/* Headline banner */}
         <div className="report-head">
           <p className="text-[10px] uppercase tracking-[0.25em] text-mustard font-semibold mb-3">
-            Market analysis
+            AI commentary · unverified explanations
           </p>
           <h3 className="font-headline text-xl md:text-2xl text-white leading-snug">
             {report.headline}

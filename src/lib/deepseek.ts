@@ -1,3 +1,6 @@
+import { panel } from "./menu-panel";
+import { assemblePanel, checkMenus, menuSources } from "./menu-evidence";
+import { editionTitle } from "./quality";
 import type {
   RawPrice,
   MarketFactor,
@@ -14,61 +17,21 @@ async function callDeepSeek(
   return callJsonLlm(systemPrompt, userPrompt);
 }
 
-/**
- * Research burger prices for a given city using the configured LLM.
- */
-export async function researchBurgerPrices(
-  city: string,
-  state: string,
-): Promise<RawPrice[]> {
-  const systemPrompt = `You are a burger price researcher. Return ONLY valid JSON.`;
-
-  const userPrompt = `Research current burger prices in ${city}, ${state}.
-
-Find prices from these categories:
-- 3-5 fast food chains (McDonald's, Five Guys, Shake Shack, Wendy's, etc.)
-- 3-5 casual/diner restaurants (local and chain diners)
-- 3-5 premium/gourmet burger spots
-
-For each, provide:
-- restaurant: Restaurant name
-- burger: Their signature/most popular burger name
-- price: Price in USD (number only, no $ sign)
-- source: Where you found this price (e.g., "menu", "doordash", "website")
-- category: One of "fast_food", "casual", or "premium"
-- website: The restaurant's official website URL (e.g., "https://www.mcdonalds.com"). Use null if unknown.
-
-Return as JSON: {"prices": [...]}`;
-
-  const raw = await callDeepSeek(systemPrompt, userPrompt);
-
-  try {
-    const parsed = JSON.parse(raw);
-    // Accept {"prices":[...]} or a bare top-level array.
-    const list = Array.isArray(parsed) ? parsed : parsed?.prices;
-    const prices: RawPrice[] = (Array.isArray(list) ? list : []).map(
-      (p: Record<string, unknown>) => ({
-        restaurant: String(p.restaurant || "Unknown"),
-        burger: String(p.burger || "Burger"),
-        price: Number(p.price) || 0,
-        source: String(p.source || "research"),
-        category: ["fast_food", "casual", "premium"].includes(
-          p.category as string,
-        )
-          ? (p.category as RawPrice["category"])
-          : "casual",
-        website:
-          typeof p.website === "string" && p.website.startsWith("http")
-            ? p.website
-            : null,
-      }),
-    );
-
-    // Filter outliers
-    return prices.filter((p) => p.price >= 1 && p.price <= 50);
-  } catch {
-    throw new Error("Failed to parse LLM response as valid price data");
-  }
+/** A fixed order panel. Explicit estimates are kept separate from sourced prices. */
+export async function researchBurgerPrices(city:string, state:string, slug:string):Promise<RawPrice[]> {
+  const orders=panel[slug];
+  if(!orders)throw Error("Market requires a reviewed panel");
+  const candidates=orders.map(([restaurant,burger],id)=>({id,restaurant,burger}))
+    .filter(o=>!menuSources.some(m=>m.slug===slug && m.venue===o.restaurant));
+  const [menus,raw]=await Promise.all([
+    checkMenus(slug),
+    callDeepSeek(
+      'Estimate pre-tax standalone burger prices. Return only JSON {"prices":[{"id":0,"price":9.99}]}. Keep the supplied numeric IDs exactly. Return null for an unavailable price. Do not add venues or change products. No delivery markup, combos, sides or taxes.',
+      JSON.stringify({city,state,orders:candidates})
+    )
+  ]);
+  const response=JSON.parse(raw);
+  return assemblePanel(slug,Array.isArray(response)?response:response?.prices,menus);
 }
 
 /**
@@ -239,7 +202,7 @@ Return JSON:
       title: String(s.title || "Industry Update"),
       summary: String(s.summary || ""),
       category: String(s.category || "market"),
-      source: s.source ? String(s.source) : null,
+      source: null,
       impact: (["bullish", "bearish", "neutral"].includes(s.impact as string)
         ? s.impact
         : "neutral") as IndustryNewsItem["impact"],
@@ -428,6 +391,15 @@ Include 3-5 movers in theTape. All commentary should be deadpan financial analys
       },
     };
 
+    // Numeric headline, opening and spread always come from the same snapshots.
+    content.headline = editionTitle(avgBpi,data.nationalChangePct);
+    content.marketOverview = "The estimated index across "+sorted.length+" cities was $"+avgBpi.toFixed(2)+". "+
+      sorted[0].name+" led at $"+sorted[0].bpi.toFixed(2)+", with "+sorted[sorted.length-1].name+
+      " at $"+sorted[sorted.length-1].bpi.toFixed(2)+". Changes in the sample can affect the results.";
+    content.theSpread.cheapest={...nationalCheapest.cheapest,city:nationalCheapest.name};
+    content.theSpread.mostExpensive={...nationalExpensive.mostExpensive,city:nationalExpensive.name};
+    content.theTape=movers.map(c=>({city:c.name,direction:(c.change??0)<0?"down":"up",
+      changePct:c.change??0,commentary:"Estimated index of $"+c.bpi.toFixed(2)+"."}));
     return content;
   } catch {
     throw new Error("Failed to parse LLM newsletter response");

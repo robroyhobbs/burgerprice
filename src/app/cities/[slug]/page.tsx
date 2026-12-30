@@ -161,7 +161,7 @@ export default async function CityPage({ params, searchParams }: CityPageProps) 
   const faqJsonLd = buildFaqPageJsonLd(faqItems);
   const priceListJsonLd = buildCityPriceListJsonLd(
     cityData.city,
-    snap?.raw_prices,
+    snap?.raw_prices.filter(p=>p.source==="official-menu" && !!p.observed_at),
     getSiteBaseUrl(),
     snap?.week_of ?? null,
   );

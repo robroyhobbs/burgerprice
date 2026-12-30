@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
           { status: 404 },
         );
       }
-      const prices = await researchBurgerPrices(city.name, city.state);
+      const prices = await researchBurgerPrices(city.name, city.state, city.slug);
       if (prices.length === 0) {
         return NextResponse.json(
           {
@@ -182,7 +182,7 @@ export async function GET(request: NextRequest) {
     const collectCity = async (city: (typeof ordered)[number]) => {
       takeLlmFallbackUsed();
       try {
-        const prices = await researchBurgerPrices(city.name, city.state);
+        const prices = await researchBurgerPrices(city.name, city.state, city.slug);
         if (prices.length === 0) {
           results[city.slug] = 0; // No prices returned
           errors[city.slug] = "LLM returned no usable prices";
@@ -217,19 +217,19 @@ export async function GET(request: NextRequest) {
         // a printed city as failed or push the request past the 300s kill.
         if (Date.now() - startedAt < budgetMs) {
           try {
-            const spotlight = await generateSpotlight(
-            city.name,
-            city.state,
-            prices,
-          );
-          await store.insertSpotlight({
-            city_id: city.id,
-            week_of: weekOf,
-            restaurant_name: spotlight.restaurantName,
-            burger_name: spotlight.burgerName,
-            price: spotlight.price,
-            description: spotlight.description,
-          });
+            const spotlight = await generateSpotlight(city.name, city.state, prices);
+            const match = prices.some(p => p.restaurant === spotlight.restaurantName &&
+              p.burger === spotlight.burgerName && p.price === spotlight.price);
+            if (match) {
+              await store.insertSpotlight({
+                city_id: city.id,
+                week_of: weekOf,
+                restaurant_name: spotlight.restaurantName,
+                burger_name: spotlight.burgerName,
+                price: spotlight.price,
+                description: spotlight.description,
+              });
+            }
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             console.error(`collect ${weekOf} ${city.slug} spotlight skipped: ${msg.slice(0, 300)}`);

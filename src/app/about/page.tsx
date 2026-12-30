@@ -1,3 +1,4 @@
+import { closures } from "@/lib/quality";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getAllCities, getNationalBpiHistory } from "@/lib/data";
@@ -87,7 +88,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What goes into a city’s BPI score?",
-    a: "A weighted average of burger prices from about 10–15 restaurants per city: Fast Food 20%, Casual/Diner 40%, Premium/Gourmet 40%. Same recipe every week so city ranks stay comparable.",
+    a: "A weighted average of estimated and menu-checked prices: Fast Food 20%, Casual/Diner 40%, Premium/Gourmet 40%. Same recipe every week so city ranks stay comparable.",
   },
   {
     q: "Why weight casual and premium more than fast food?",
@@ -95,19 +96,19 @@ const FAQ_ITEMS = [
   },
   {
     q: "Where do the prices come from?",
-    a: "Restaurant menus, delivery platforms (DoorDash, Uber Eats), and restaurant websites. AI-assisted research compiles the week’s sample; humans review for accuracy before it hits the tape.",
+    a: "Most prices are model estimates. A menu check means the listed item and price were extracted from a specific restaurant page at the recorded time. We cannot guarantee price or availability at checkout.",
   },
   {
     q: "What gets filtered out?",
     a: "Outliers below $1 or above $50. That keeps kids’-menu oddities and tasting-menu curiosities from warping the index.",
   },
   {
-    q: "What does “Basket mix” vs “Real move” mean?",
-    a: "Each week we also run a same-store check: only restaurants priced on both weeks’ tape, matched by name, averaged per spot. If that same-store average lands within 5 percentage points of the city’s headline week-over-week move, we call it a Real move. If the gap is 5 points or more, the headline mostly came from which spots were sampled, so we tag it Basket mix. New basket means no spot carried over, so there is nothing to compare.",
+    q: "What does “Basket mix” vs “Close match” mean?",
+    a: "Each week we also run a same-store check: only restaurants priced on both weeks’ tape, matched by name, averaged per spot. If that same-store average lands within 5 percentage points of the city’s headline week-over-week move, we call it a Close match. If the gap is 5 points or more, we flag a possible basket change. New basket means no spot carried over, so there is nothing to compare.",
   },
   {
     q: "Why can a city’s headline move differ from same-store?",
-    a: "The sample rotates. When a pricier gourmet spot joins the tape or a cheap diner rolls off, the headline BPI can jump even if no menu board changed. Same-store strips that out and shows what restaurants that stayed actually charged.",
+    a: "The sample rotates. When a pricier gourmet spot joins the tape or a cheap diner rolls off, the headline BPI can jump even if no menu board changed. The returning sample helps assess the difference, but does not prove what customers paid.",
   },
   {
     q: "How is the national average calculated?",
@@ -205,7 +206,8 @@ export default async function AboutPage() {
               <a href="#methodology">01 · Calculation</a>
               <a href="#same-store">02 · Same-store prices</a>
               <a href="#data-sources">03 · Data sources</a>
-              <a href="#methodology-faq">04 · Questions</a>
+              <a href="#corrections">04 · Corrections</a>
+              <a href="#methodology-faq">05 · Questions</a>
               <a href="/data/bpi.csv" download>Download CSV ↓</a>
             </nav>
           <div className="prose prose-gray dark:prose-invert max-w-none space-y-6 text-sm md:text-base leading-relaxed text-gray-700 dark:text-gray-300">
@@ -229,7 +231,7 @@ export default async function AboutPage() {
               <div><b>20%</b> Fast food</div><div><b>40%</b> Casual</div><div><b>40%</b> Premium</div>
             </figure>
             <p>
-              Each week, we survey burger prices from 10-15 restaurants per city across
+              Each week, we group prices across
               three segments:
             </p>
             <ul className="list-disc pl-6 space-y-1">
@@ -259,19 +261,18 @@ export default async function AboutPage() {
               come from which restaurants were sampled rather than from menu prices.
             </p>
             <p>
-              The same-store check isolates the menu-board part. We match
+              The same-store check is an estimate. The fixed panel also requires matching items, tiers and price sources. We match
               restaurants that appear on both weeks&apos; tape, take each one&apos;s
               price change, and average them. Then we compare that number to the
               headline:
             </p>
             <ul className="list-disc pl-6 space-y-1">
               <li>
-                <strong>Real move:</strong> same-store lands within 5 percentage
-                points of the headline. Prices actually moved.
+                <strong>Close match:</strong> same-store lands within 5 percentage
+                points of the headline. That agreement does not establish actual inflation.
               </li>
               <li>
-                <strong>Basket mix:</strong> the gap is 5 points or more. The sample
-                moved more than the menus did.
+                <strong>Basket mix:</strong> the gap is 5 points or more. Changing coverage or weights can affect this comparison.
               </li>
               <li>
                 <strong>New basket:</strong> no restaurant carried over, so
@@ -289,15 +290,23 @@ export default async function AboutPage() {
 
             <h2 id="data-sources" className="font-headline text-xl text-gray-900 dark:text-white">Data Sources</h2>
             <p>
-              Prices are collected from restaurant menus, delivery platforms
-              (DoorDash, UberEats), and restaurant websites. We use AI-assisted
-              research to compile and verify prices weekly, with human review for
-              accuracy.
+              Most historical prices are model estimates. Earlier collection did not require a live menu or a verified location.
+              A restaurant link or a source label alone is not proof of a price.
+              Starting with the new panel, “Menu checked” means the item and its price were found on a specific restaurant page.
+              The date is the check date. A location, delivery service or promotion may quote a different price.
             </p>
             <p>
               Outlier filtering removes any prices below $1 or above $50 to prevent
               data quality issues.
             </p>
+            <p>
+              The initial fixed panel contains 225 restaurant and item pairs. We require at least 80% of each city’s planned sample and two listings in each tier. A failed direct menu check leaves a gap. Other panel prices are marked as estimates. The panel change can move the index even when menus stay flat.
+            </p>
+            <h2 id="corrections" className="font-headline text-xl">Corrections and review</h2>
+            <p>Week of December 28, 2026 · The final index was $14.94, up 4.4% from $14.31. The newsletter originally reported $15.02 and a 4.0% increase. The original city and national totals remain available for reproducibility. The following listings are under review following closure reports. They are excluded from current recommendations and the replacement panel.</p>
+            <ul className="list-disc pl-6">
+              {closures.map(([slug,name,url])=><li key={slug+name}><a href={url}>{name} ↗</a> · <Link href={"/cities/"+slug}>{slug.replaceAll("-"," ")}</Link></li>)}
+            </ul>
             <p>
               Want the raw tape? Download the{" "}
               <a

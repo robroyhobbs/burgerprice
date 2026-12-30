@@ -126,7 +126,7 @@ export async function GET() {
 
   const body = `# Burger Price Index
 
-> The Burger Price Index (BPI) tracks what a burger costs in ${cities.length} US cities, every week. Each city's BPI is a weighted average of surveyed burger prices: fast food 20%, casual/diner 40%, premium/gourmet 40%, from roughly 10-15 restaurants per city. Data is free to reuse under CC BY 4.0 with attribution to burgerprice.com. The BPI is entertainment and information, not investment advice.
+> The Burger Price Index (BPI) tracks what a burger costs in ${cities.length} US cities, every week. Each city's BPI is a weighted average of estimated burger prices: fast food 20%, casual/diner 40%, premium/gourmet 40%, from roughly 10-15 restaurants per city. Model estimates are not verified menu offers. Check the data notes at /about#corrections. Data is free to reuse under CC BY 4.0 with attribution to burgerprice.com. The BPI is entertainment and information, not investment advice.
 
 ${printLines.join("\n")}
 
