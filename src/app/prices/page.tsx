@@ -1,3 +1,5 @@
+import { ChainComparison } from "@/components/chain-comparison";
+import { chainPairs } from "@/lib/chain-prices";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -80,15 +82,14 @@ export default async function PricesIndexPage() {
             Chain tape{weekOf ? ` · Week of ${formatWeek(weekOf)}` : ""}
           </p>
           <h1 className="font-headline text-3xl md:text-5xl text-ketchup dark:text-mustard mb-3">
-            Chain Burger Prices by City
+            Big Mac vs. ShackBurger prices by city
           </h1>
           <p className="text-gray-500 dark:text-gray-400 max-w-2xl">
-            One menu item per chain, priced in every city on the board. Blue
-            chips of the bun: same burger, different zip code, different
-            number.
+            Compare the estimated price of a Big Mac at McDonald’s with a single ShackBurger at Shake Shack. Burger only, before taxes and delivery fees.
           </p>
         </section>
 
+        {weekOf && <ChainComparison rows={chainPairs(summaries)} week={formatWeek(weekOf)} />}
         <ChainPriceStrip summaries={summaries} heading="Tracked this week" />
 
         {summaries.length > 0 ? (

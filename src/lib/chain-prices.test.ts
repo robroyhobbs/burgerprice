@@ -12,7 +12,7 @@ const {
   buildChainSummaries,
   buildChainSummary,
   buildPricesIndexJsonLd,
-  chainAnswer,
+  chainAnswer, chainPairs,
   chainDescription,
   chainFaqItems,
   chainRowLabel,
@@ -251,7 +251,7 @@ describe("copy", () => {
 
   it("builds the meta description with average, cheapest and priciest", () => {
     const d = chainDescription(s);
-    assert.match(d, /average Big Mac costs \$6\.19 across 3 US cities/);
+    assert.match(d, /estimated average Big Mac price is \$6\.19 across 3 US cities/);
     assert.match(d, /Cheapest: Austin at \$5\.79\./);
     assert.match(d, /Priciest: Chicago at \$6\.89\./);
     assert.ok(d.length <= 200, `description is ${d.length} chars`);
@@ -352,6 +352,18 @@ describe("index page", () => {
   }));
   const summaries = buildChainSummaries([bigMac, shack], withShack);
 
+  it("pairs the same city and week and calculates exact cents", () => {
+    const [mac,shack] = summaries;
+    assert.deepEqual(chainPairs([mac]), []);
+    assert.deepEqual(chainPairs([mac,{...shack,weekOf:"1999-01-01"}]), []);
+    const row = mac.rows[0];
+    const pair = chainPairs([mac,{...shack,rows:[{...row,price:row.price+1.13}]}]);
+    assert.equal(pair.length,1);
+    assert.equal(pair[0].gap,113);
+    assert.equal(pair[0].slug,row.slug);
+    assert.match(pricesIndexFaqItems(summaries).at(-1)!.a,/model estimates/);
+  });
+
   it("summarizes every chain that has a publishable week", () => {
     assert.deepEqual(summaries.map((s) => s.chain.slug), ["big-mac", "shackburger"]);
     assert.deepEqual(buildChainSummaries([shack], cities), []);
@@ -360,7 +372,7 @@ describe("index page", () => {
   it("builds title, description, FAQ and JSON-LD from the summaries", () => {
     assert.equal(
       pricesIndexTitle(summaries),
-      "Chain Burger Prices by City: Big Mac $6.19, ShackBurger $8.50 | Burger Price Index",
+      "Big Mac vs. ShackBurger Prices by City | Burger Price Index",
     );
     assert.match(pricesIndexDescription(summaries), /Big Mac \$6\.19, ShackBurger \$8\.50/);
     const faq = pricesIndexFaqItems(summaries);

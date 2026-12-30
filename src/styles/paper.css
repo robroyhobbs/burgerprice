@@ -270,3 +270,30 @@ main .metrics>div:first-child{border-left:0}
 .issue-mover{display:grid;grid-template-columns:76px 115px minmax(0,1fr);gap:8px;font-size:15px;border-bottom:1px solid var(--line);padding:12px 0}
 .weekly-body .issue-mover .text-green-400{color:var(--teal)}
 @media(max-width:760px){.issue-mover{grid-template-columns:80px minmax(0,1fr)}.issue-mover>div{grid-column:1/-1}}
+
+.pair-board{width:var(--measure);margin:20px auto 34px;border-top:3px solid var(--ink)}
+.pair-lead,.pair-actions{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.pair-lead{padding:20px 0;border-bottom:1px solid var(--ink)}
+.pair-tag,.pair-actions label{font:700 11px/1.4 Arial;letter-spacing:.08em;text-transform:uppercase}
+.pair-tag,.pair-board td:last-child{color:var(--signal)}
+.pair-lead strong{font:bold clamp(44px,5vw,72px)/1.2 var(--serif);letter-spacing:-.05em}
+.pair-board p,.pair-actions span{font-size:14px;color:var(--muted);margin-top:8px}
+.pair-actions{max-width:min(100%,520px);gap:8px}
+.pair-actions span{width:100%;overflow-wrap:anywhere}
+.pair-actions span:empty{display:none}
+.pair-actions select,.pair-actions button{display:block;background:var(--sheet);color:var(--ink);border:1px solid var(--ink);font:600 14px Arial;min-height:42px;padding:0 10px;cursor:pointer;margin-top:5px;max-width:100%}
+.pair-actions button{background:var(--ink);color:var(--sheet)}
+.pair-board table{width:100%;border-collapse:collapse}
+.prices-paper .pair-board :is(th,td){border-bottom:1px solid var(--line);padding:10px;text-align:right;font-size:15px;width:23%}
+.prices-paper .pair-board th:first-child{text-align:left;width:31%}
+.pair-board a{text-decoration:underline;text-underline-offset:3px}
+.pair-board td:last-child{font-weight:bold}
+.pair-board i{height:3px;background:currentColor;display:block;margin:3px 0 0 auto}
+.pair-board tbody tr:is(:target,:hover){background:var(--wash)}
+.pair-board tbody tr:target{outline:2px solid var(--signal)}
+@media(max-width:600px){
+.prices-paper .pair-board :is(th,td){padding:10px 3px;font-size:12px;letter-spacing:normal;text-transform:none}
+.pair-actions label{width:calc(50% - 4px)}
+.pair-actions select{width:100%;padding:0 3px;font-size:13px}
+.pair-actions button{width:100%}
+}

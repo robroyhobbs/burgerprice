@@ -36,10 +36,10 @@ export function ChainPriceStrip({
           {heading}
         </h2>
         <Link
-          href="/prices"
+          href="/prices#compare"
           className="text-xs text-ketchup dark:text-mustard hover:underline whitespace-nowrap"
         >
-          All chain prices
+          Big Mac vs. ShackBurger
         </Link>
       </div>
       <div className="chain-pair">

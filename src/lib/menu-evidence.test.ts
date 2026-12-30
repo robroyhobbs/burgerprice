@@ -8,13 +8,15 @@ import {buildSameStoreCheck} from "./same-store.ts";
 import {calculateBpi,weeklyChanges} from "./bpi.ts";
 
 const cases=[
+  ["Deluxe $6.45 · Two 1/8‑lb patties, melted cheese, lettuce, chopped pickle, mayonnaise. Special",6.45],
+  ["Marlowe BURGER caramelized onions, cheddar, bacon, horseradish aioli & fries $ 27 Burger & BORDEAUX",27],
   ["Black Label Burger* $38 prime dry-aged",38],
   ["The Tavern Burger* Duck Fat Potato Chips, Smoked Onion Aioli $ 36 Other",36],
   ["The Loyalist OG Cheeseburger $ 28 Pickled",28],
   ["RC Ranch&#8217; Wagyu Beef Burger 25 Dean",25],
   ["Western Burger our signature blend, Veldhuizen Redneck Cheddar, crispy bourbon onions, pickles, BBQ sauce, BBQ ranch mayo, toasted sesame bun 18.95 Texas Plates",18.95]
 ] as const;
-test("all five parsers require a single contextual match",()=>{
+test("all menu parsers require a single contextual match",()=>{
   menuSources.forEach((s,i)=>{
     const [sample,price]=cases[i];
     assert.equal(extractPrice(s,sample),price);
