@@ -112,8 +112,9 @@ export interface ChainSummary {
   trendBasketSize: number;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+// Collapse floating-point noise from summing dollar inputs before rounding half cents.
+export function round2(n: number): number {
+  return Math.round(n * 100 + 1e-9) / 100;
 }
 
 function round1(n: number): number {
@@ -354,7 +355,7 @@ export function chainTitle(s: ChainSummary): string {
 }
 
 export function chainDescription(s: ChainSummary): string {
-  return `The average ${s.chain.label} costs ${money(s.average)} across ${s.cityCount} US cities (week of ${formatWeek(s.weekOf)}). Cheapest: ${joinCities(s.lowCities)} at ${money(s.low)}. Priciest: ${joinCities(s.highCities)} at ${money(s.high)}. Updated every Monday.`;
+  return `The estimated average ${s.chain.label} price is ${money(s.average)} across ${s.cityCount} US cities (week of ${formatWeek(s.weekOf)}). Cheapest: ${joinCities(s.lowCities)} at ${money(s.low)}. Priciest: ${joinCities(s.highCities)} at ${money(s.high)}. Updated every Monday.`;
 }
 
 /** The sentence that sits at the top of the page and answers the query. */
@@ -363,7 +364,7 @@ export function chainAnswer(s: ChainSummary): string {
     s.low === s.high
       ? "Every city prints the same price."
       : `That's a ${money(s.high - s.low)} (${s.spreadPct.toFixed(1)}%) gap between the cheapest and priciest city.`;
-  return `The average ${s.chain.label} costs ${money(s.average)} across the ${s.cityCount} cities we track (week of ${formatWeek(s.weekOf)}). Cheapest: ${joinCities(s.lowCities)} at ${money(s.low)}. Priciest: ${joinCities(s.highCities)} at ${money(s.high)}. ${spread}`;
+  return `The estimated average ${s.chain.label} price is ${money(s.average)} across the ${s.cityCount} cities we track (week of ${formatWeek(s.weekOf)}). Cheapest: ${joinCities(s.lowCities)} at ${money(s.low)}. Priciest: ${joinCities(s.highCities)} at ${money(s.high)}. ${spread}`;
 }
 
 function changeSentence(
@@ -388,7 +389,7 @@ export function chainFaqItems(s: ChainSummary): FaqItem[] {
 
   items.push({
     q: `How much is a ${label} right now?`,
-    a: `${chainAnswer(s)} Prices are the ${brand} ${label} as listed in each city, from the restaurant's menu or website or a delivery app.`,
+    a: `${chainAnswer(s)} We track the standalone ${brand} ${label}. A meal with fries and a drink costs extra.`,
   });
 
   items.push({
@@ -415,12 +416,12 @@ export function chainFaqItems(s: ChainSummary): FaqItem[] {
 
   items.push({
     q: `Why does the ${label} cost different amounts in different cities?`,
-    a: `${brand} sets menu prices by market, and many locations are franchised, so rent, wages and local costs show up on the menu board. Delivery-app prices can run higher than in-store prices; the Source column shows which each city's number came from.`,
+    a: "Estimates vary by city. Individual branches, promotions and delivery fees can change the price you pay. Check a local pickup menu for a store quote.",
   });
 
   items.push({
     q: "Where do these prices come from?",
-    a: "The Burger Price Index samples restaurant menus, websites and delivery apps in each city every week. Methodology and sources are on the About page.",
+    a: "Most prices are model estimates. Only listings marked Menu checked have a recorded price from a restaurant menu. Historical source labels were unverified.",
   });
 
   return items;
@@ -450,7 +451,7 @@ export function buildChainJsonLd(
   webpage.mainEntity = {
     "@type": "Dataset",
     name: `${s.chain.label} price by city`,
-    description: `Weekly ${s.chain.chain} ${s.chain.label} price in ${s.cityCount} US cities. Average ${money(s.average)} for the week of ${s.weekOf}.`,
+    description: `Estimated weekly ${s.chain.chain} ${s.chain.label} price in ${s.cityCount} US cities. Average ${money(s.average)} for the week of ${s.weekOf}.`,
     url,
     license: "https://creativecommons.org/licenses/by/4.0/",
     isAccessibleForFree: true,
@@ -480,6 +481,7 @@ export function buildChainJsonLd(
 // ---------- Index and llms.txt ----------
 
 export function pricesIndexTitle(summaries: readonly ChainSummary[]): string {
+  if (chainPairs(summaries).length) return "Big Mac vs. ShackBurger Prices by City | Burger Price Index";
   const parts = summaries.map((s) => `${s.chain.label} ${money(s.average)}`);
   const list = parts.length > 0 ? `: ${parts.join(", ")}` : "";
   return `Chain Burger Prices by City${list} | Burger Price Index`;
@@ -500,7 +502,7 @@ export function pricesIndexFaqItems(
   return [
     {
       q: "Which chain burger prices does the Burger Price Index track?",
-      a: `Each chain page follows one menu item priced in every city on the board: ${tracked}. Every page lists the price city by city and updates every Monday.`,
+      a: `Each page compares estimates for one burger across available cities. We track ${tracked}. Every page lists the price city by city and updates every Monday.`,
     },
     {
       q: "Why aren't Five Guys or Wendy's listed?",
@@ -508,7 +510,7 @@ export function pricesIndexFaqItems(
     },
     {
       q: "How are chain burger prices collected?",
-      a: "From each restaurant's menu or website, or a delivery app when that is what lists the item, sampled every week alongside the city prices behind the Burger Price Index. Delivery-app prices can run above in-store prices, and each chain page shows the source for every city.",
+      a: "Most prices are model estimates. Only listings marked Menu checked have a recorded price from a restaurant menu. Historical source labels were unverified.",
     },
   ];
 }
@@ -558,11 +560,25 @@ export function pricesIndexDescription(
   const parts = summaries.map(
     (s) => `${s.chain.label} ${money(s.average)}`,
   );
-  return `What a chain burger costs across US cities this week: ${parts.join(", ")} (national averages). Compare every city, updated every Monday.`;
+  return `Estimated US chain burger prices by city this week: ${parts.join(", ")} (sample averages). Compare the two burgers in your city.`;
 }
 
 /** One /llms.txt bullet for a chain page. */
 export function formatChainLlmsLine(s: ChainSummary, baseUrl: string): string {
   const wow = s.wow ? ` (${formatChange(s.wow.pct)} on the same cities vs the previous print)` : "";
-  return `- [${s.chain.label} price by city](${baseUrl}/prices/${s.chain.slug}): average ${money(s.average)} across ${s.cityCount} cities for the week of ${s.weekOf}${wow}; cheapest ${joinCities(s.lowCities)} ${money(s.low)}, priciest ${joinCities(s.highCities)} ${money(s.high)}`;
+  return `- [${s.chain.label} price by city](${baseUrl}/prices/${s.chain.slug}): average ${money(s.average)} across ${s.cityCount} cities for the week of ${s.weekOf}${wow} (estimated); cheapest ${joinCities(s.lowCities)} ${money(s.low)}, priciest ${joinCities(s.highCities)} ${money(s.high)}`;
+}
+
+/** Inner join only. Store differences in cents to preserve ties. */
+export function chainPairs(summaries: readonly ChainSummary[]) {
+  const mac = summaries.find(s => s.chain.slug === "big-mac");
+  const shack = summaries.find(s => s.chain.slug === "shackburger");
+  if (!mac || !shack || mac.weekOf !== shack.weekOf) return [];
+  const other = new Map(shack.rows.map(r => [r.slug, r.price]));
+  return mac.rows.flatMap(row => {
+    const price = other.get(row.slug);
+    if (price == null) return [];
+    const gap = Math.round(price * 100) - Math.round(row.price * 100);
+    return [{slug: row.slug, name: row.name, mac: row.price, shack: price, gap}];
+  }).sort((a,b) => b.gap - a.gap || a.name.localeCompare(b.name));
 }

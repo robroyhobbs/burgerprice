@@ -179,7 +179,7 @@ export function ChainPriceView({
           {chainAnswer(s)}
         </p>
         <p className="text-gray-500 dark:text-gray-400 max-w-3xl mb-8 text-sm">
-          {s.chain.blurb}
+          {s.chain.blurb}{" "}<Link className="underline" href="/prices#compare">Compare Big Mac and ShackBurger prices by city →</Link>
         </p>
 
         <div className="metrics grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -271,9 +271,7 @@ export function ChainPriceView({
           </table>
         </div>
         <p className="text-xs text-gray-400 mt-3">
-          Prices are the {brand} {label} as listed in each city, from the
-          menu, website or a delivery app. Delivery-app prices can run above
-          in-store prices.
+          Estimates cover the burger alone. Taxes, local promotions and delivery charges may affect checkout.
         </p>
       </section>
 

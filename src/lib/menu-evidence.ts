@@ -5,6 +5,8 @@ import {closure} from "./quality";
 // Only these editorially selected pages can be fetched. Never follow model URLs.
 // Require the specific item and its menu context, not merely the nearest number.
 export const menuSources = [
+  {slug:"seattle-wa",venue:"Dick's Drive-In",url:"https://ddir.com/menu",pattern:/Deluxe \$(\d+\.\d{2}) · Two 1\/8[‑-]lb patties, melted cheese, lettuce, chopped pickle, mayonnaise\. Special/gi},
+  {slug:"san-francisco-ca",venue:"Marlowe",url:"https://www.marlowesf.com/menu/dinner/",pattern:/Marlowe BURGER caramelized onions, cheddar, bacon, horseradish aioli & fries \$\s*(\d+(?:\.\d{2})?) Burger & BORDEAUX/gi},
   {slug:"new-york-ny",venue:"Minetta Tavern",url:"https://minettatavernny.com/menus/supper",pattern:/Black Label Burger\*?\s*\$\s*(\d+(?:\.\d{2})?)\s+prime dry-aged/gi},
   {slug:"new-york-ny",venue:"Gramercy Tavern",url:"https://www.gramercytavern.com/gramercy-tavern-menu/",pattern:/The Tavern Burger\*? Duck Fat Potato Chips, Smoked Onion Aioli \$\s*(\d+(?:\.\d{2})?)\s/gi},
   {slug:"chicago-il",venue:"The Loyalist",url:"https://www.theloyalistchicago.com/menus/",pattern:/The Loyalist OG Cheeseburger \$\s*(\d+(?:\.\d{2})?)\s+Pickled/gi},
