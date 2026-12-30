@@ -46,6 +46,6 @@ export default async function Report(){
       <p>Minutes equal the city index divided by the hourly minimum wage in <Link href="/rankings">BPI’s wage table</Link>, multiplied by 60 and rounded. Rates are benchmarks. Actual earnings vary by job and employer.</p>
       <p>The weekly change compares consecutive Mondays. A dash means there’s no prior score. The $10 column counts eligible listings at or below $10 out of the city sample after excluding venues under review. Published index levels retain the original sample.</p>
       <p>{r.checked} of {r.total} eligible prices have a recorded menu check for this week. <Link href="/about#data-sources">Sources and methodology</Link></p>
-      <div className="weekly-downloads"><Link href="/newsletter">Read BPI Weekly →</Link><Link href="/prices">Compare chains →</Link><a href="/data/bpi.csv">Price history (CSV)</a></div>
+      <div className="weekly-downloads"><Link href="/monthly">Monthly Burger CPI →</Link><Link href="/newsletter">Read BPI Weekly →</Link><Link href="/prices">Compare chains →</Link><a href="/data/bpi.csv">Price history (CSV)</a></div>
     </main><Footer/></>;
 }

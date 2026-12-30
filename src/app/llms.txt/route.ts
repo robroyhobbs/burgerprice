@@ -133,6 +133,9 @@ ${printLines.join("\n")}
 ## Key pages
 
 - [Home dashboard](${baseUrl}/): national BPI, this week's movers, and the price spread across cities
+- [Monthly Burger CPI](${baseUrl}/monthly) uses the same ten cities across complete weeks.
+- [Historical comparison](${baseUrl}/history) shows two markets over 4 to 52 weeks.
+- [Press and research](${baseUrl}/press) offers data, citation guidance and charts.
 - [Weekly burger inflation and affordability](${baseUrl}/burger-inflation) estimates changes, purchasing power and options at $10 or less.
 - [Rankings](${baseUrl}/rankings): every city ranked by current-week BPI, priciest first
 - [All cities](${baseUrl}/cities): the market list with links to each city page

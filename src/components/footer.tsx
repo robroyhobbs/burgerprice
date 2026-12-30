@@ -18,6 +18,8 @@ export function Footer() {
         </nav>
         <nav aria-label="Research">
           <strong>Research</strong>
+          <Link href="/history">Price history</Link>
+          <Link href="/monthly">Monthly Burger CPI</Link>
           <Link href="/burger-inflation">Burger inflation</Link>
           <Link href="/about">Methodology</Link>
           <Link href="/about#data-sources">Data sources</Link>
@@ -26,6 +28,8 @@ export function Footer() {
         </nav>
         <nav aria-label="Syndication">
           <strong>Reuse</strong>
+          <Link href="/press">Press room</Link>
+          <Link href="/widgets">Price widgets</Link>
           <a href="/feed.xml">RSS feed</a>
           <a href="/llms.txt">Weekly text</a>
           <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a>

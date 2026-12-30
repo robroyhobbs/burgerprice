@@ -1,3 +1,5 @@
+import {markets} from "@/lib/research";
+import {monthly} from "@/lib/monthly";
 import type { MetadataRoute } from "next";
 import { getAllCities, getAllCitySlugs } from "@/lib/data";
 import { CHAINS } from "@/lib/chain-items";
@@ -18,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
+    ...["history","press","monthly","widgets"].map(path=>({url:base+"/"+path,changeFrequency:"weekly" as const,priority:0.8})),
     {url: base+"/burger-inflation",changeFrequency:"weekly",priority:0.9},
     {
       url: `${base}/`,
@@ -85,6 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let chainRoutes: MetadataRoute.Sitemap = [];
   try {
     const cities = await getAllCities();
+    staticRoutes.push(...monthly(markets(cities)).map(r=>({url:base+"/monthly/"+r.month,changeFrequency:"monthly" as const,priority:0.7})));
     const summaries = buildChainSummaries(
       CHAINS,
       cities.map((c) => ({ city: c.city, history: c.history })),

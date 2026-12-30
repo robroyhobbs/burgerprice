@@ -1,0 +1,49 @@
+.research{overflow-wrap:anywhere;width:min(1100px,93%);margin:16px auto 60px;font-variant-numeric:tabular-nums}
+.research nav,.research form,.research-copy,.research-quotes{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px}
+.research nav{padding:12px 0;margin-bottom:32px;border-block:1px solid var(--line);font-size:14px;font-weight:bold}
+.research h1,.research h2,.research-quotes strong{font:700 clamp(38px,5.6vw,74px)/1.06 var(--serif);letter-spacing:-.045em}
+.research h1{margin:10px 0 20px;text-wrap:balance}
+.research h2{font-size:clamp(25px,3vw,37px);margin:28px 0 14px}
+.research p{font-size:17px;line-height:1.55;max-width:74ch;margin:12px 0 20px}
+.research a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.research :is(nav,h2) a{text-decoration:none}
+.research a:hover,.research a[aria-current]{color:var(--signal);text-decoration:underline}
+.research form{align-items:end;margin:24px 0;gap:12px}
+.research label{font-size:13px;font-weight:bold;display:grid;gap:6px}
+.research :is(button,select,textarea){padding:10px 15px;font:600 15px Arial;min-height:44px;border:1px solid var(--ink);border-radius:0;background:var(--sheet);color:var(--ink)}
+.research :is(button,select){cursor:pointer}
+.research button{background:var(--ink);color:var(--sheet)}
+.research button:hover{background:var(--signal);border-color:var(--signal)}
+.research textarea{min-width:0;width:100%;font:14px/1.45 monospace;overflow-wrap:anywhere}
+.research-copy{margin:18px 0}
+.research-copy span{font-size:14px}
+.research-split{display:grid;grid-template-columns:1fr 1fr;gap:32px;border-block:3px solid var(--ink);margin:28px 0}
+.research-split section{min-width:0;padding-bottom:28px}
+.research-split section+section{border-left:1px solid var(--line);padding-left:32px}
+.research-panel{padding:24px 0;border-top:3px solid var(--ink);margin:28px 0}
+.research-panel h2{margin-top:14px}
+.research-quotes{gap:16px 44px;font-weight:bold;margin:20px 0}
+.research-quotes a{color:inherit}
+.research-quotes strong{display:block;font-size:clamp(34px,4.3vw,58px);margin-top:7px}
+.research-quotes>div:first-child{color:var(--signal)}
+.research-panel svg{display:block;width:100%;height:auto}
+.research-links{display:grid}
+.research-links a{display:block;padding:12px 0;border-top:1px solid var(--line);font-weight:bold}
+.research table{width:100%;border-collapse:collapse;border-top:2px solid}
+.research :is(th,td){padding:12px;text-align:right;border-bottom:1px solid var(--line)}
+.research th:first-child{text-align:left}
+.research tbody tr:hover{background:var(--wash)}
+.month-bar{display:flex;align-items:center;justify-content:end;gap:12px}
+.month-bar i{height:7px;background:var(--teal);max-width:70%}
+.research td:has(.month-bar){width:45%}
+@media(max-width:760px){
+.research nav{gap:12px 16px}
+.research-split{grid-template-columns:1fr;gap:0}
+.research-split section+section{border-left:0;border-top:1px solid var(--line);padding-left:0}
+.research label,.research form button{width:100%}
+.research :is(th,td){padding:10px 3px;font:13px Arial;letter-spacing:0;text-transform:none}
+.research-quotes{gap:18px}
+.research td:has(.month-bar){width:32%}
+.research-panel svg text{font-size:26px}
+.research-panel svg{overflow:visible;margin:12px 0}
+}

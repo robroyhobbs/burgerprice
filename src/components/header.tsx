@@ -24,7 +24,7 @@ export function Header({ cities }: { cities: CityDashboardData[] }) {
     <nav aria-label="Main">
       <Link aria-current={route==="/"?"page":undefined} href="/">Overview</Link><Link aria-current={route.split("/")[1]==="cities"?"page":undefined} href="/cities">Cities</Link>
       <Link aria-current={route.split("/")[1]==="rankings"?"page":undefined} href="/rankings">Rankings</Link><Link aria-current={route.split("/")[1]==="prices"?"page":undefined} href="/prices">Chains</Link>
-      <Link href="/#city-showdown">Compare</Link><Link aria-current={route.split("/")[1]==="about"?"page":undefined} href="/about">Methodology</Link>
+      <Link href="/#city-showdown">Compare</Link><Link aria-current={["/monthly","/history","/press","/widgets"].includes(route)? "page":undefined} href="/press">Research</Link><Link aria-current={route.split("/")[1]==="about"?"page":undefined} href="/about">Methodology</Link>
       <Link aria-current={route.split("/")[1]==="newsletter"?"page":undefined} href="/newsletter">BPI Weekly ↗</Link>
       <button onClick={toggleTheme} aria-label="Toggle dark mode">{theme==="light"?"◐":"◑"}</button>
     </nav>

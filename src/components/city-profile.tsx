@@ -656,6 +656,7 @@ export function CityProfile({
       />
 
       <div id="local-history">
+      <Link className="underline" href={"/history?city="+city.slug+"&vs="+(city.slug==="new-york-ny"?"chicago-il":"new-york-ny")}>Compare {city.name} price history with another city →</Link>
       <CandlestickChart cities={[data]} />
 
       </div>
