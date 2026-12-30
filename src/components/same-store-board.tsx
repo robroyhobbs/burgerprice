@@ -89,8 +89,8 @@ export function SameStoreBoard({ cities }: { cities: CityDashboardData[] }) {
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 max-w-3xl mb-6">
         {mixCount === 0
-          ? "Every city's headline move tracks its carried-over spots this week. The menu boards did the moving."
-          : `${mixCount} of ${rows.length} headline moves are mostly basket mix, not menu-board changes. Big swings get a footnote here before they get a headline.`}
+          ? "Every city's headline move tracks its carried-over spots this week. This does not establish a change in checkout prices."
+          : `${mixCount} of ${rows.length} index movements differ from the matched sample by at least five points.`}
       </p>
 
       <div className="bg-white dark:bg-grill-light rounded-3xl border border-gray-200 dark:border-grill-lighter overflow-x-auto">
@@ -114,7 +114,7 @@ export function SameStoreBoard({ cities }: { cities: CityDashboardData[] }) {
                     ? "—"
                     : isMix
                       ? "Basket mix"
-                      : "Real move";
+                      : "Close match";
               return (
                 <tr
                   key={r.slug}

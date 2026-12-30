@@ -12,7 +12,7 @@ import type {
   RawPrice,
   MarketFactor,
 } from "./types";
-import { calculateBpi, calculateChange, findExtremes } from "./bpi";
+import { calculateBpi, calculateChange, weeklyChanges, findExtremes } from "./bpi";
 import { cityBySlug } from "./city-roster";
 import { burgersPerHour } from "./purchasing-power-rank";
 import { getMinimumWage } from "./wages";
@@ -349,7 +349,7 @@ async function getPostgresDashboardData(): Promise<DashboardData> {
 
   const cities: CityDashboardData[] = onlyCitiesWithPrints(citiesRes.rows.map((row) => {
     const city = mapCity(row);
-    const history = snapshotsByCity.get(city.id) ?? [];
+    const history = weeklyChanges(snapshotsByCity.get(city.id) ?? []);
     const current = history[history.length - 1] ?? null;
     const previous = history.length >= 2 ? history[history.length - 2] : null;
 
@@ -407,7 +407,7 @@ export async function getAllCities(): Promise<CityDashboardData[]> {
 
       return onlyCitiesWithPrints(citiesRes.rows.map((row) => {
         const city = mapCity(row);
-        const history = snapshotsByCity.get(city.id) ?? [];
+        const history = weeklyChanges(snapshotsByCity.get(city.id) ?? []);
         const current = history[history.length - 1] ?? null;
         const previous =
           history.length >= 2 ? history[history.length - 2] : null;
@@ -457,7 +457,7 @@ export async function getAllCities(): Promise<CityDashboardData[]> {
         }
 
         return citiesData.map((city: City) => {
-          const history = snapshotsByCity.get(city.id) ?? [];
+          const history = weeklyChanges(snapshotsByCity.get(city.id) ?? []);
           const current = history[history.length - 1] ?? null;
           const previous =
             history.length >= 2 ? history[history.length - 2] : null;
@@ -513,7 +513,7 @@ export async function getCityBySlug(
         `SELECT * FROM bpi_snapshots WHERE city_id = $1 ORDER BY week_of ASC`,
         [city.id],
       );
-      const history = snapshotsRes.rows.map(mapSnapshot);
+      const history = weeklyChanges(snapshotsRes.rows.map(mapSnapshot));
       // Not printed yet: no public page (404) until the first collect lands.
       if (history.length === 0) return null;
       const current = history[history.length - 1] ?? null;
@@ -560,7 +560,7 @@ export async function getCityBySlug(
         .eq("city_id", city.id)
         .order("week_of", { ascending: true });
 
-      const history = (snapshots ?? []) as BpiSnapshot[];
+      const history = weeklyChanges((snapshots ?? []) as BpiSnapshot[]);
       const current = history[history.length - 1] ?? null;
       const previous = history.length >= 2 ? history[history.length - 2] : null;
 
@@ -683,7 +683,7 @@ async function getSupabaseDashboardData(): Promise<DashboardData> {
   }
 
   const cities: CityDashboardData[] = citiesData.map((city: City) => {
-    const history = snapshotsByCity.get(city.id) ?? [];
+    const history = weeklyChanges(snapshotsByCity.get(city.id) ?? []);
     const current = history[history.length - 1] ?? null;
     const previous = history.length >= 2 ? history[history.length - 2] : null;
 

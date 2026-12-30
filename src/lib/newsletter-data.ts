@@ -1,3 +1,4 @@
+import { correctedTitle, correctedOverview, correctedWeek } from "./quality";
 import type { NewsletterContent, NewsletterEdition } from "./types";
 import { resolveDataMode } from "./mode";
 
@@ -26,11 +27,13 @@ function parseSections(raw: unknown): NewsletterContent {
 }
 
 function mapNewsletter(row: Record<string, unknown>): NewsletterEdition {
+  const correction = dateStr(row.week_of)===correctedWeek;
+  const sections=parseSections(row.sections);
   return {
     id: String(row.id),
     week_of: dateStr(row.week_of),
-    headline: String(row.headline ?? ""),
-    sections: parseSections(row.sections),
+    headline: correction ? correctedTitle : String(row.headline ?? ""),
+    sections: correction ? {...sections, headline:correctedTitle,marketOverview:correctedOverview} : sections,
     created_at: isoTimestamp(row.created_at),
   };
 }
@@ -68,7 +71,7 @@ export async function getLatestNewsletter(): Promise<NewsletterEdition | null> {
         .order("week_of", { ascending: false })
         .limit(1)
         .single();
-      return (data as NewsletterEdition) ?? null;
+      return data ? mapNewsletter(data) : null;
     } catch {
       return null;
     }
@@ -95,7 +98,7 @@ export async function getAllNewsletters(): Promise<
       );
       return res.rows.map((row) => ({
         week_of: dateStr(row.week_of),
-        headline: String(row.headline ?? ""),
+        headline: dateStr(row.week_of)===correctedWeek ? correctedTitle : String(row.headline ?? ""),
       }));
     } catch (err) {
       console.error("Postgres getAllNewsletters failed:", err);
@@ -110,7 +113,7 @@ export async function getAllNewsletters(): Promise<
         .from("newsletters")
         .select("week_of, headline")
         .order("week_of", { ascending: false });
-      return (data as Pick<NewsletterEdition, "week_of" | "headline">[]) ?? [];
+      return ((data as Pick<NewsletterEdition, "week_of" | "headline">[]) ?? []).map(row=>row.week_of===correctedWeek?{...row,headline:correctedTitle}:row);
     } catch {
       return [];
     }
@@ -156,7 +159,7 @@ export async function getNewsletterByWeek(
         .select("*")
         .eq("week_of", weekOf)
         .single();
-      return (data as NewsletterEdition) ?? null;
+      return data ? mapNewsletter(data) : null;
     } catch {
       return null;
     }
@@ -183,7 +186,7 @@ export async function getNewsletterFeedItems(
     return all.slice(0, limit).map((n) => ({
       week_of: n.week_of,
       headline: n.headline,
-      summary: "",
+      summary: n.week_of===correctedWeek ? correctedOverview : "",
       created_at: `${n.week_of}T12:00:00.000Z`,
     }));
   }
@@ -200,8 +203,8 @@ export async function getNewsletterFeedItems(
       const sections = parseSections(row.sections);
       return {
         week_of: dateStr(row.week_of),
-        headline: String(row.headline ?? ""),
-        summary: String(sections.marketOverview ?? ""),
+        headline: dateStr(row.week_of)===correctedWeek ? correctedTitle : String(row.headline ?? ""),
+        summary: dateStr(row.week_of)===correctedWeek ? correctedOverview : String(sections.marketOverview ?? ""),
         created_at: isoTimestamp(row.created_at),
       };
     });

@@ -169,6 +169,8 @@ export function chainPriceInWeek(
 export function sourceLabel(source: string | null | undefined): string | null {
   const key = normalizeName(source ?? "").replace(/ /g, "");
   if (!key) return null;
+  if (key === "modelestimate") return "Estimate";
+  if (key === "officialmenu") return "Menu checked";
   if (key === "doordash") return "DoorDash";
   if (key === "ubereats") return "Uber Eats";
   if (key === "website") return "Website";

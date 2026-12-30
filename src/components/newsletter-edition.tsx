@@ -1,4 +1,5 @@
 "use client";
+import { correctedWeek } from "@/lib/quality";
 
 import { Fragment } from "react";
 import type { NewsletterContent } from "@/lib/types";
@@ -124,6 +125,8 @@ export function NewsletterEdition({
         <h1 className="font-headline text-2xl md:text-4xl text-green-400 leading-tight">
           {headline}
         </h1>
+        <p className="mt-3 text-sm">Prices are estimates unless marked as menu checked. AI-generated market commentary is satire.</p>
+        {weekOf===correctedWeek && <p className="mt-4">Correction · An earlier version reported $15.02 and a 4.0% increase. The final 20-city change was +4.4%, up from $14.31 to $14.94. <Link className="underline" href="/about#corrections">See the data notes</Link>.</p>}
       </div>
 
       {/* Market Overview */}

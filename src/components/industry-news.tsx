@@ -42,7 +42,7 @@ export function IndustryNews({ news }: IndustryNewsProps) {
             Industry Wire
           </h2>
           <p className="text-xs text-gray-400 mt-1">
-            Stories impacting burger prices this week
+            AI-generated commentary. These stories and attributions have not been independently verified.
           </p>
         </div>
       </div>
@@ -65,14 +65,7 @@ export function IndustryNews({ news }: IndustryNewsProps) {
                 <span className={`text-[10px] uppercase tracking-widest font-bold ${impact.color}`}>
                   {impact.label} for prices
                 </span>
-                {item.source && (
-                  <>
-                    <span className="text-gray-200 dark:text-grill-lighter">|</span>
-                    <span className="text-[10px] text-gray-400 italic">
-                      {item.source}
-                    </span>
-                  </>
-                )}
+
               </div>
               <h3 className="font-headline text-lg text-gray-900 dark:text-white leading-snug mb-2">
                 {item.title}

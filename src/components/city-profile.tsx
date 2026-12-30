@@ -1,5 +1,6 @@
 "use client";
 
+import { closure, evidenceStatus } from "@/lib/quality";
 import { chainForRow } from "@/lib/chain-items";
 import type { CityDashboardData, RawPrice } from "@/lib/types";
 import {
@@ -178,14 +179,15 @@ export function CityProfile({
   purchasingPowerRankLine = null,
   inceptionReadout = null,
 }: CityProfileProps) {
-  const { city, currentSnapshot, spotlight } = data;
+  const { city, currentSnapshot } = data;
+  const spotlight=data.spotlight && !closure(city.slug,data.spotlight.restaurant_name) ? data.spotlight : null;
   const bpi = currentSnapshot?.bpi_score ?? null;
   const change = currentSnapshot?.change_pct ?? null;
   const rawPrices = (currentSnapshot?.raw_prices ?? []) as RawPrice[];
 
   // Sort prices by category then price
   const sortedPrices = sortPricesForTable(rawPrices);
-  const flagged = (p:RawPrice) => city.slug==="new-york-ny" && /^(the )?spotted pig$/i.test(p.restaurant.trim());
+  const flagged = (p:RawPrice) => !!closure(city.slug,p.restaurant);
   const affordable = sortedPrices.filter(p=>!flagged(p) && p.price>0 && p.price<=budget).sort((a,b)=>a.price-b.price);
   const budgetUrl = cityShareUrl(city.slug)+"?budget="+budget+"&utm_source=reader&utm_medium=share#budget";
   const rowIds = restaurantAnchorIds(sortedPrices.map((p) => p.restaurant));
@@ -314,11 +316,12 @@ export function CityProfile({
         {sortedPrices.length>0 && <section id="budget" className="local-board">
           <div className="stamp accent">{currentSnapshot?.week_of.slice(0,10)} · {sortedPrices.length} menu listings</div>
           <h2>What ${budget} buys in {city.name}</h2>
+          <p className="mb-3 text-sm">Prices are estimates unless marked menu checked. Confirm the price and location before visiting.</p>
           <form action={"/cities/"+city.slug+"#budget"} onSubmit={e=>trackEvent("budget_used",{city:city.slug,budget:Number(new FormData(e.currentTarget).get("budget"))})}>
             <label>Budget <select name="budget" defaultValue={budget}>{[7,10,15,20,25].map(n=><option value={n} key={n}>${n}</option>)}</select></label>
             <button className="px-4 py-3 font-bold underline">Apply</button>
           </form>
-          {sortedPrices.some(flagged) && <p role="note">The published index includes The Spotted Pig, reported closed. Its listing is under review and excluded from these picks.</p>}
+          {sortedPrices.some(flagged) && <p role="note">The published index includes {sortedPrices.filter(flagged).map(p=>p.restaurant).join(", ")}. These venues were reported closed and excluded from recommendations. <Link href="/about#corrections">Sources and corrections →</Link></p>}
           {affordable.length===0 && <p>No listings within this budget.</p>}
           {affordable.map(p=><a key={rowIds[sortedPrices.indexOf(p)]} onClick={()=>trackEvent("menu_item_open",{city:city.slug,budget,restaurant:p.restaurant})} href={"#"+rowIds[sortedPrices.indexOf(p)]}>
             <span>{p.restaurant}<small>{p.burger}</small></span><b>${p.price.toFixed(2)} →</b>
@@ -411,7 +414,7 @@ export function CityProfile({
               <span className="text-right">Price</span>
               <span className="text-right">Type</span>
             </div>
-            {sortedPrices.map((p, i) => flagged(p) ? <div key={rowIds[i]} id={rowIds[i]} className="p-5">{p.restaurant} · Closed venue, price under review</div> : (
+            {sortedPrices.map((p, i) => flagged(p) ? <div key={rowIds[i]} id={rowIds[i]} className="p-5">{p.restaurant} · Reported closed · excluded from picks</div> : (
               <div
                 key={`${p.restaurant}-${i}`}
                 id={rowIds[i]}
@@ -432,6 +435,7 @@ export function CityProfile({
                   >
                     {p.restaurant}
                   </a>
+                  <small>{evidenceStatus(p)}{p.observed_at?" · "+p.observed_at.slice(0,10):""}</small>
                   <span className="self-start flex gap-3">
                   <a
                     href={getDirectionsUrl(p.restaurant, city.name, city.state)}
@@ -827,7 +831,7 @@ export function CityProfile({
 
       </div>
       {/* Value Trade / Premium Print (+ BOTW when present) */}
-      {currentSnapshot && (
+      {currentSnapshot && !closure(city.slug,currentSnapshot.most_expensive_restaurant) && !closure(city.slug,currentSnapshot.cheapest_restaurant) && (
         <div className="bg-white dark:bg-grill-light rounded-2xl border border-gray-200 dark:border-grill-lighter p-6 mb-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="text-center p-4 rounded-2xl bg-lettuce/5 dark:bg-lettuce/10 border border-lettuce/10">

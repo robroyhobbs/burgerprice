@@ -6,7 +6,7 @@
  * restaurants that were on both this week's and last week's tape.
  */
 
-type PriceLike = { restaurant: string; burger: string; price: number };
+type PriceLike = { restaurant: string; burger: string; price: number; category?: string; source?:string; website?:string|null };
 
 export interface SameStoreRow {
   restaurant: string;
@@ -65,6 +65,12 @@ export function buildSameStoreCheck(
   for (const [key, c] of cur) {
     const p = prev.get(key);
     if (!p) continue;
+    // Historical comparisons remain reproducible. New rows require identical orders and source types.
+    const tracked=(r:PriceLike)=>r.source==="official-menu"||r.source==="model-estimate";
+    if (tracked(c)||tracked(p)) {
+      if (c.source!==p.source || c.category!==p.category || c.burger!==p.burger)continue;
+      if (c.source==="official-menu" && (!c.website || c.website!==p.website))continue;
+    }
     rows.push({
       restaurant: c.restaurant,
       burger: c.burger,
@@ -112,7 +118,7 @@ export function buildSameStoreStory(
       : `${newCount} new spot${newCount === 1 ? "" : "s"} in, ${droppedCount} rolled off`;
 
   if (rows.length === 0 || avgChangePct == null) {
-    return `None of this week's ${currentCount} ${cityName} spots were on last week's tape, so the weekly move is a new basket, not a menu-board change. Read it as a fresh print.`;
+    return `None of this week's ${currentCount} ${cityName} listings has a comparable earlier observation. Treat this as a new baseline.`;
   }
 
   const moved =
@@ -127,9 +133,9 @@ export function buildSameStoreStory(
 
   const gap = Math.abs(headlineChangePct - avgChangePct);
   if (gap >= 5) {
-    return `${lead} The headline ${signed(headlineChangePct)} is mostly basket mix (${mix}). The menu boards didn't move that much; the sample did.`;
+    return `${lead} The headline ${signed(headlineChangePct)} may reflect different samples or weights (${mix}).`;
   }
-  return `${lead} That tracks the headline ${signed(headlineChangePct)}, so this one's real price action (${mix}).`;
+  return `${lead} That tracks the headline ${signed(headlineChangePct)}, within five points (${mix}).`;
 }
 
 /** Headline-vs-same-store gap (pct points) that reads as basket mix. */

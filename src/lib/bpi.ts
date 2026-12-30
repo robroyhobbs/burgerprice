@@ -93,3 +93,13 @@ export function vsNationalPct(
   if (bpi === null || national === null || national <= 0) return null;
   return ((bpi - national) / national) * 100;
 }
+
+/** Derive displayed weekly moves from adjacent published levels. Leave source records intact. */
+export function weeklyChanges<T extends {week_of:string; bpi_score:number; change_pct:number|null}>(rows:T[]):T[] {
+  return rows.map((row,i)=>{
+    const prior=rows[i-1];
+    const consecutive=prior && Date.parse(row.week_of)-Date.parse(prior.week_of)===7*86400000;
+    const change=consecutive ? calculateChange(row.bpi_score,prior.bpi_score) : null;
+    return change===row.change_pct ? row : {...row,change_pct:change};
+  });
+}

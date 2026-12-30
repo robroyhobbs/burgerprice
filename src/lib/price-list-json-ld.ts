@@ -1,3 +1,4 @@
+import { closure } from "./quality";
 import type { RawPrice } from "./types";
 import { restaurantAnchorIds, sortPricesForTable } from "./restaurant-utils";
 
@@ -25,6 +26,8 @@ export function buildCityPriceListJsonLd(
         p &&
         typeof p.restaurant === "string" &&
         p.restaurant.trim() !== "" &&
+        !closure(city.slug,p.restaurant) &&
+        p.source !== "model-estimate" &&
         Number.isFinite(p.price) &&
         p.price > 0,
     ),

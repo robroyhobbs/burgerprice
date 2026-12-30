@@ -22,6 +22,7 @@ export interface RawPrice {
   source: string;
   category: "fast_food" | "casual" | "premium";
   website?: string | null;
+  observed_at?: string;
 }
 
 export interface BpiSnapshot {
