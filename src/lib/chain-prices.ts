@@ -112,8 +112,9 @@ export interface ChainSummary {
   trendBasketSize: number;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+// Collapse floating-point noise from summing dollar inputs before rounding half cents.
+export function round2(n: number): number {
+  return Math.round(n * 100 + 1e-9) / 100;
 }
 
 function round1(n: number): number {

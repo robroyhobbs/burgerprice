@@ -17,7 +17,7 @@ export function ChainComparison({rows,week}:{rows:ReturnType<typeof chainPairs>;
   if (order==="mac") visible.sort((a,b)=>a.mac-b.mac);
   if (order==="shack") visible.sort((a,b)=>a.shack-b.shack);
   const alphabetic = [...rows].sort((a,b)=>a.name.localeCompare(b.name));
-  const avg = visible.reduce((sum,r)=>sum+r.gap,0)/visible.length;
+  const avg = Math.round(visible.reduce((sum,r)=>sum+r.gap,0)/visible.length);
   const max = Math.max(1,...rows.map(r=>Math.abs(r.gap)));
   const label = city ? visible[0].name : rows.length+" cities";
   async function copy() {

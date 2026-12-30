@@ -12,7 +12,7 @@ const {
   buildChainSummaries,
   buildChainSummary,
   buildPricesIndexJsonLd,
-  chainAnswer, chainPairs,
+  chainAnswer, chainPairs, round2,
   chainDescription,
   chainFaqItems,
   chainRowLabel,
@@ -351,6 +351,11 @@ describe("index page", () => {
     })),
   }));
   const summaries = buildChainSummaries([bigMac, shack], withShack);
+
+  it("rounds a total of 16010 cents over 20 cities to $8.01", () => {
+    assert.equal(round2(8.004999999999999),8.01);
+    assert.equal(round2(8.0049),8);
+  });
 
   it("pairs the same city and week and calculates exact cents", () => {
     const [mac,shack] = summaries;
