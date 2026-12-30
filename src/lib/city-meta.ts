@@ -173,7 +173,7 @@ function costLead(
 ): string {
   const weekBit = week ? ` (week of ${week})` : "";
   const wowBit = wow ? `, ${wow}` : "";
-  return `The average burger in ${city} costs ${price} this week${weekBit}${wowBit}.`;
+  return `The weighted index in ${city} is ${price} this week${weekBit}${wowBit}.`;
 }
 
 /** Suffix stays only when the whole title still fits. */
@@ -185,7 +185,7 @@ function withOptionalSuffix(core: string, maxChars: number): string | null {
 }
 
 /**
- * "Burger Prices in <City>: Avg $X, Cheapest $Y | Burger Price Index".
+ * "Burger Prices in <City>: BPI $X, Cheapest $Y | Burger Price Index".
  * The brand suffix drops first when the line would pass `maxChars`.
  * No print, or no cheapest price on that print → the short fallback.
  */
@@ -199,10 +199,10 @@ export function buildCityMetaTitle(
   const cheapest = usablePrice(input.cheapestPrice);
 
   if (price != null && cheapest != null) {
-    const pricedCore = `Burger Prices in ${city}: Avg ${money(price)}, Cheapest ${money(cheapest)}`;
+    const pricedCore = `Burger Prices in ${city}: BPI ${money(price)}, Cheapest ${money(cheapest)}`;
     const priced = withOptionalSuffix(pricedCore, maxChars);
     if (priced) return priced;
-    const avgCore = `Burger Prices in ${city}: Avg ${money(price)}`;
+    const avgCore = `Burger Prices in ${city}: BPI ${money(price)}`;
     const avgOnly = withOptionalSuffix(avgCore, maxChars);
     if (avgOnly) return avgOnly;
     return avgCore;
@@ -307,7 +307,7 @@ export function buildCityMetaDescription(
     }
   }
 
-  const bare = `The average burger in ${parts.city} costs ${parts.price}.`;
+  const bare = `The weighted index in ${parts.city} is ${parts.price}.`;
   return bare.length <= maxChars ? bare : bare;
 }
 
@@ -321,7 +321,7 @@ export function buildCityCostSentence(
   const parts = descriptionParts(input);
   if (!parts) return null;
 
-  let body = `The average burger in ${parts.city} costs ${parts.price} this week`;
+  let body = `The weighted index in ${parts.city} is ${parts.price} this week`;
   if (parts.week) body += ` (week of ${parts.week})`;
   if (parts.wow) body += `, ${parts.wow}`;
   if (parts.cheapest) {

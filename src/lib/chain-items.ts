@@ -9,15 +9,10 @@
  * that are a different product (ShackBurger (Double), a "Premium Offering"
  * row, Big Mac combos) do not match.
  *
- * Chains whose item is not one consistent menu item across cities stay off
- * the list on purpose:
- *   - Five Guys: "Cheeseburger" and "Bacon Cheeseburger" alternate by city
- *     and week (the "Little Cheeseburger" is a different, single-patty item).
- *   - Wendy's: Dave's Single and Baconator each cover only part of the board.
  * Add a chain below only when one item is priced in most cities.
  */
 
-export type ChainSlug = "big-mac" | "shackburger";
+export type ChainSlug = "big-mac" | "shackburger" | "five-guys-cheeseburger" | "wendys-daves-single";
 
 export interface ChainDef {
   /** URL slug: /prices/<slug>. */
@@ -63,6 +58,20 @@ export const CHAINS: readonly ChainDef[] = [
     maxPrice: 20,
     blurb:
       "The ShackBurger is the fast-casual benchmark: single patty, same build, priced city by city.",
+  },
+  {
+    slug: "five-guys-cheeseburger",
+    chain: "Five Guys", item: "Cheeseburger", label: "Five Guys Cheeseburger",
+    restaurantAliases: ["five guys", "five guys burgers and fries"],
+    itemAliases: ["cheeseburger"], minPrice: 4, maxPrice: 30,
+    blurb: "Only the regular Cheeseburger counts here. The Little Cheeseburger and Bacon Cheeseburger sit out this comparison.",
+  },
+  {
+    slug: "wendys-daves-single",
+    chain: "Wendy's", item: "Dave's Single", label: "Wendy’s Dave’s Single",
+    restaurantAliases: ["wendys", "wendy s"], itemAliases: ["daves single", "dave s single"],
+    minPrice: 2.5, maxPrice: 20,
+    blurb: "We compare Dave’s Single on its own. Doubles, Baconators and combo meals are excluded.",
   },
 ];
 
@@ -125,6 +134,7 @@ export function matchesChain(row: MatchablePrice, chain: ChainDef): boolean {
 
   const item = splitQualifiers(row.burger);
   if (!chain.itemAliases.includes(item.base)) return false;
+  if (chain.slug === "five-guys-cheeseburger" && item.qualifiers.length) return false;
   return item.qualifiers.every((q) => SAME_ITEM_QUALIFIERS.has(q));
 }
 

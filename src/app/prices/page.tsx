@@ -1,3 +1,5 @@
+import { weeklyPack } from "@/lib/weekly-pack";
+import { getCurrentWeekOf } from "@/lib/week";
 import { ChainComparison } from "@/components/chain-comparison";
 import { chainPairs } from "@/lib/chain-prices";
 import Link from "next/link";
@@ -82,14 +84,23 @@ export default async function PricesIndexPage() {
             Chain tape{weekOf ? ` · Week of ${formatWeek(weekOf)}` : ""}
           </p>
           <h1 className="font-headline text-3xl md:text-5xl text-ketchup dark:text-mustard mb-3">
-            Big Mac vs. ShackBurger prices by city
+            Chain burger prices by city
           </h1>
           <p className="text-gray-500 dark:text-gray-400 max-w-2xl">
-            Compare the estimated price of a Big Mac at McDonald’s with a single ShackBurger at Shake Shack. Burger only, before taxes and delivery fees.
+            Compare estimated standalone prices before taxes and delivery fees.
           </p>
         </section>
 
+        <nav aria-label="Burger price guides" className="flex gap-4 flex-wrap underline" style={{width:"var(--measure)",margin:"12px auto 24px"}}>
+          {summaries.map(s=><Link key={s.chain.slug} href={"/prices/"+s.chain.slug}>{s.chain.label}</Link>)}
+        </nav>
         {weekOf && <ChainComparison rows={chainPairs(summaries)} week={formatWeek(weekOf)} />}
+        {weeklyPack(summaries,getCurrentWeekOf()) && <aside className="weekly-downloads">
+          <strong>Download this week’s comparison</strong>
+          <a href="/data/weekly?format=png">Chart (PNG)</a>
+          <a href="/data/weekly?format=csv">Prices (CSV)</a>
+          <a href="/data/weekly?format=md">Captions and alt text (MD)</a>
+        </aside>}
         <ChainPriceStrip summaries={summaries} heading="Tracked this week" />
 
         {summaries.length > 0 ? (
@@ -116,7 +127,7 @@ export default async function PricesIndexPage() {
                           href={`/prices/${s.chain.slug}`}
                           className="text-gray-900 dark:text-white hover:text-ketchup dark:hover:text-mustard transition-colors"
                         >
-                          {s.chain.chain} {s.chain.label}
+                          {s.chain.chain} {s.chain.item}
                         </Link>
                       </th>
                       <td className="px-3 py-3 text-right bpi-number font-bold text-gray-900 dark:text-white">

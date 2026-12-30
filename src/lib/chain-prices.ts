@@ -351,6 +351,7 @@ function priceRange(s: ChainSummary): string {
 }
 
 export function chainTitle(s: ChainSummary): string {
+  if (s.chain.slug !== "big-mac" && s.chain.slug !== "shackburger") return `${s.chain.label} Price by City | ${money(s.average)} Estimated Average`;
   return `${s.chain.label} Price by City (Week of ${formatWeek(s.weekOf)}): ${priceRange(s)} | Burger Price Index`;
 }
 
@@ -389,7 +390,7 @@ export function chainFaqItems(s: ChainSummary): FaqItem[] {
 
   items.push({
     q: `How much is a ${label} right now?`,
-    a: `${chainAnswer(s)} We track the standalone ${brand} ${label}. A meal with fries and a drink costs extra.`,
+    a: `${chainAnswer(s)} We track the standalone ${brand} ${s.chain.item}. A meal with fries and a drink costs extra.`,
   });
 
   items.push({
@@ -421,7 +422,7 @@ export function chainFaqItems(s: ChainSummary): FaqItem[] {
 
   items.push({
     q: "Where do these prices come from?",
-    a: "Most prices are model estimates. Only listings marked Menu checked have a recorded price from a restaurant menu. Historical source labels were unverified.",
+    a: "Most prices are model estimates. “Menu checked” means the restaurant listed the item at that price on the date shown.",
   });
 
   return items;
@@ -451,7 +452,7 @@ export function buildChainJsonLd(
   webpage.mainEntity = {
     "@type": "Dataset",
     name: `${s.chain.label} price by city`,
-    description: `Estimated weekly ${s.chain.chain} ${s.chain.label} price in ${s.cityCount} US cities. Average ${money(s.average)} for the week of ${s.weekOf}.`,
+    description: `Estimated weekly ${s.chain.chain} ${s.chain.item} price in ${s.cityCount} US cities. Average ${money(s.average)} for the week of ${s.weekOf}.`,
     url,
     license: "https://creativecommons.org/licenses/by/4.0/",
     isAccessibleForFree: true,
@@ -481,6 +482,7 @@ export function buildChainJsonLd(
 // ---------- Index and llms.txt ----------
 
 export function pricesIndexTitle(summaries: readonly ChainSummary[]): string {
+  if (summaries.length > 2) return "Burger Prices by City | McDonald’s, Shake Shack, Five Guys & Wendy’s";
   if (chainPairs(summaries).length) return "Big Mac vs. ShackBurger Prices by City | Burger Price Index";
   const parts = summaries.map((s) => `${s.chain.label} ${money(s.average)}`);
   const list = parts.length > 0 ? `: ${parts.join(", ")}` : "";
@@ -495,7 +497,7 @@ export function pricesIndexFaqItems(
       ? summaries
           .map(
             (s) =>
-              `${s.chain.chain} ${s.chain.label} (${money(s.average)} average across ${s.cityCount} cities, week of ${formatWeek(s.weekOf)})`,
+              `${s.chain.chain} ${s.chain.item} (${money(s.average)} average across ${s.cityCount} cities, week of ${formatWeek(s.weekOf)})`,
           )
           .join("; ")
       : "none yet";
@@ -505,12 +507,12 @@ export function pricesIndexFaqItems(
       a: `Each page compares estimates for one burger across available cities. We track ${tracked}. Every page lists the price city by city and updates every Monday.`,
     },
     {
-      q: "Why aren't Five Guys or Wendy's listed?",
-      a: "A chain page only runs when one menu item holds across most cities. Five Guys prices a Cheeseburger in some cities and a Bacon Cheeseburger in others, and Wendy's items each cover only part of the board, so an average would compare different burgers. We add a chain when its item is priced consistently.",
+      q: "Which Five Guys and Wendy’s burgers count?",
+      a: "We track the regular Five Guys Cheeseburger and Wendy’s Dave’s Single. Each average covers only cities with a matching item that week.",
     },
     {
       q: "How are chain burger prices collected?",
-      a: "Most prices are model estimates. Only listings marked Menu checked have a recorded price from a restaurant menu. Historical source labels were unverified.",
+      a: "Most prices are model estimates. “Menu checked” means the restaurant listed the item at that price on the date shown.",
     },
   ];
 }
@@ -560,7 +562,7 @@ export function pricesIndexDescription(
   const parts = summaries.map(
     (s) => `${s.chain.label} ${money(s.average)}`,
   );
-  return `Estimated US chain burger prices by city this week: ${parts.join(", ")} (sample averages). Compare the two burgers in your city.`;
+  return `Estimated US chain burger prices by city this week: ${parts.join(", ")} (sample averages). Compare prices in your city.`;
 }
 
 /** One /llms.txt bullet for a chain page. */

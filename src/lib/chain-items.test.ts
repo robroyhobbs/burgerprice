@@ -94,13 +94,13 @@ describe("ShackBurger matching", () => {
   });
 });
 
-describe("chains left out on purpose", () => {
-  it("does not match Five Guys, Wendy's or Burger King items", () => {
+describe("exact chain matches", () => {
+  it("excludes variants and untracked items", () => {
     const rows = [
-      row("Five Guys", "Cheeseburger", 12.19),
+      row("Five Guys", "Cheeseburger (Single)", 12.19),
       row("Five Guys", "Bacon Cheeseburger", 12.39),
       row("Five Guys", "Little Cheeseburger", 9.19),
-      row("Wendy's", "Dave's Single", 5.99),
+      row("Wendy's", "Dave's Single Combo", 9.99),
       row("Wendy's", "Baconator", 10.49),
       row("Burger King", "Whopper", 6.99),
     ];
@@ -108,6 +108,8 @@ describe("chains left out on purpose", () => {
   });
 
   it("maps a row to its chain for city-page links", () => {
+    assert.equal(chainForRow(row("Five Guys", "Cheeseburger", 11.79))?.slug,"five-guys-cheeseburger");
+    assert.equal(chainForRow(row("Wendy’s", "Dave’s Single", 5.99))?.slug,"wendys-daves-single");
     assert.equal(chainForRow(row("McDonald's", "Big Mac", 6.39))?.slug, "big-mac");
     assert.equal(chainForRow(row("Shake Shack", "ShackBurger (Single)", 8.19))?.slug, "shackburger");
   });
