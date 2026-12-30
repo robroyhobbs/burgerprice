@@ -3,6 +3,7 @@ import { JetBrains_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import "@/styles/edition.css";
 import "@/styles/paper.css";
+import "@/styles/research.css";
 import { GoogleAnalytics } from "@/components/google-analytics";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 import { ThemeProvider } from "@/components/theme-provider";

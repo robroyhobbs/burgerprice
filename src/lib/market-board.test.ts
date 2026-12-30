@@ -50,3 +50,35 @@ test("budget recommendations exclude flagged venues while preserving the publish
   assert.equal(stats?.count,3);
   assert.equal(stats?.affordable,1);
 });
+
+import {markets,comparison,widgetQuote,founding} from "./research.ts";
+import {monthly} from "./monthly.ts";
+test("widget and chart never bridge a missing Monday",()=>{
+  const data=markets(CITY_ROSTER.map(({slug},i)=>{
+    const c=fixture(slug,"2026-12-28",[10]);
+    c.history=[{...c.currentSnapshot!,week_of:"2026-12-14"},c.currentSnapshot!];
+    if(i===0)c.history.push({...c.currentSnapshot!,week_of:"2027-01-04"});
+    return c;
+  }));
+  assert.equal(widgetQuote(data,"us")?.week,"2026-12-28");
+  assert.equal(widgetQuote(data,"us")?.change,null);
+  assert.equal(widgetQuote(data,"unknown"),null);
+  const a=data.find(d=>d.prices.size===3)!;
+  const b=data.find(d=>d.prices.size===2)!;
+  assert.deepEqual(comparison(a,b,4).map(r=>r.gap),[0,null,0,null]);
+});
+test("monthly series requires two complete weeks and a preceding calendar month to compare",()=>{
+  const panel=founding.map(slug=>({slug,name:slug,prices:new Map([
+    ["2026-10-05",10],["2026-10-12",10],["2026-11-02",11],["2026-11-09",11],["2026-11-16",50],
+    ["2026-12-07",12],["2026-12-21",12]])}));
+  panel[0].prices.delete("2026-11-16");
+  const releases=monthly(panel,"2026-12-30");
+  assert.equal(releases[0].provisional,true);
+  assert.equal(releases[1].price,11);
+  assert.equal(releases[1].change,10);
+  assert.equal(releases[1].calendar.length,5);
+  assert.equal(monthly(panel,"2027-01-01")[0].provisional,false);
+  panel[0].prices.delete("2026-11-02");
+  assert.equal(monthly(panel,"2026-12-30")[0].change,null);
+  assert.equal(monthly(panel.slice(1),"2026-12-30").length,0);
+});
