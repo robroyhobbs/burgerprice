@@ -125,7 +125,7 @@ export default async function PricesIndexPage() {
                       <th scope="row" className="px-6 py-3 font-medium">
                         <Link
                           href={`/prices/${s.chain.slug}`}
-                          className="text-gray-900 dark:text-white hover:text-ketchup dark:hover:text-mustard transition-colors"
+                          className="text-gray-900 dark:text-white hover:text-ketchup dark:hover:text-mustard"
                         >
                           {s.chain.chain} {s.chain.item}
                         </Link>

@@ -439,7 +439,7 @@ export function CityProfile({
                     target="_blank"
                     rel="noopener noreferrer"
                     {...trackedLinkProps("outbound_click", city.name, p.restaurant)}
-                    className="text-sm font-medium text-gray-900 dark:text-white truncate hover:text-ketchup dark:hover:text-mustard transition-colors underline decoration-dotted underline-offset-2"
+                    className="text-sm font-medium text-gray-900 dark:text-white truncate hover:text-ketchup dark:hover:text-mustard underline decoration-dotted underline-offset-2"
                   >
                     {p.restaurant}
                   </a>
@@ -451,7 +451,7 @@ export function CityProfile({
                     rel="noopener"
                     aria-label={`Get directions to ${p.restaurant}`}
                     {...trackedLinkProps("directions_click", city.name, p.restaurant)}
-                    className="py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                    className="py-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-ketchup dark:hover:text-mustard"
                   >
                     Directions →
                   </a>
@@ -459,7 +459,7 @@ export function CityProfile({
                     href={`#${rowIds[i]}`}
                     aria-label={`Link to ${p.restaurant}'s price`}
                     title="Link to this price"
-                    className="py-1 text-[10px] uppercase tracking-wider text-gray-300 dark:text-gray-500 hover:text-ketchup dark:hover:text-mustard transition-colors"
+                    className="py-1 text-[10px] uppercase tracking-wider text-gray-300 dark:text-gray-500 hover:text-ketchup dark:hover:text-mustard"
                   >
                     Link #
                   </a>

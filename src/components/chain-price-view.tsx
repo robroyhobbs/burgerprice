@@ -246,7 +246,7 @@ export function ChainPriceView({
                     <th scope="row" className="px-6 py-3 font-medium">
                       <Link
                         href={`/cities/${r.slug}`}
-                        className="text-gray-900 dark:text-white hover:text-ketchup dark:hover:text-mustard transition-colors"
+                        className="text-gray-900 dark:text-white hover:text-ketchup dark:hover:text-mustard"
                       >
                         {cityLabel(r)}
                       </Link>
