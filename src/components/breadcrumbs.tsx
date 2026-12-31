@@ -36,7 +36,7 @@ export function Breadcrumbs({ crumbs, className = "" }: BreadcrumbsProps) {
               ) : (
                 <Link
                   href={crumb.path}
-                  className="hover:text-ketchup dark:hover:text-mustard transition-colors"
+                  className="hover:text-ketchup dark:hover:text-mustard"
                 >
                   {crumb.name}
                 </Link>

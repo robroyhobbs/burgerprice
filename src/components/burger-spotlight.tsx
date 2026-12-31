@@ -39,7 +39,7 @@ export function BurgerSpotlight({
     <div className="mt-8 pt-6 border-t border-gray-100 dark:border-grill-lighter">
       <div className="flex items-center gap-2 mb-3">
         <span className="text-base">🏆</span>
-        <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-mustard dark:text-mustard-light">
+        <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--signal)]">
           Burger of the Week
         </span>
       </div>
@@ -68,7 +68,7 @@ export function BurgerSpotlight({
             )}
           </p>
         </div>
-        <span className="bpi-number text-lg font-bold text-mustard dark:text-mustard-light shrink-0">
+        <span className="bpi-number text-lg font-bold text-[var(--signal)] shrink-0">
           ${spotlight.price.toFixed(2)}
         </span>
       </div>
