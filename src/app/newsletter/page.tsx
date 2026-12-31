@@ -162,7 +162,7 @@ export default async function NewsletterPage() {
           />
         ))}
         <Header cities={headerCities(cities)} />
-        <main className="weekly-body">
+        <main id="main-content" tabIndex={-1} className="weekly-body">
           <div className="py-20 px-6">
             <div className="max-w-4xl mx-auto text-center">
               <Breadcrumbs className="mb-8" crumbs={crumbs} />
@@ -222,7 +222,7 @@ export default async function NewsletterPage() {
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main className="weekly-body">
+      <main id="main-content" tabIndex={-1} className="weekly-body">
         <div className="py-10 px-6">
           <div className="max-w-4xl mx-auto mb-6">
             <Breadcrumbs crumbs={crumbs} />

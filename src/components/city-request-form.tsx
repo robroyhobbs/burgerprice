@@ -48,9 +48,9 @@ export function CityRequestForm() {
 
   return (
     <div className="text-center">
-      <h3 className="font-headline text-xl text-gray-900 dark:text-white mb-2">
+      <h2 className="font-headline text-xl text-gray-900 dark:text-white mb-2">
         Don&apos;t see your city?
-      </h3>
+      </h2>
       <p className="text-sm text-gray-400 mb-6">
         Request it! Cities with 25+ requests get added to the index.
       </p>

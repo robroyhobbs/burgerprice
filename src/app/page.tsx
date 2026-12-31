@@ -325,7 +325,7 @@ export default async function Home({ searchParams }: HomeProps) {
         />
       ) : null}
       <Header cities={headerCities(data.cities)} />
-      <main className="home-paper">
+      <main id="main-content" tabIndex={-1} className="home-paper">
         <PrintDelayNotice weekOf={data.weekOf} />
         <nav className="section-nav" aria-label="Explore the report"><a href="#markets">Markets</a><a href="#city-showdown">Compare cities</a><a href="#charts">Charts &amp; rankings</a><a href="#value">Purchasing power</a><a href="#showdown-faq">FAQ</a></nav>
         {nationalCurrent && <MarketFront board={board} index={nationalCurrent.avg_bpi} expected={data.cities.length} />}

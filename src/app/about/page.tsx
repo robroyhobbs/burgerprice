@@ -178,7 +178,7 @@ export default async function AboutPage() {
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main className="method-paper">
+      <main id="main-content" tabIndex={-1} className="method-paper">
         <div className="desk">
           <Breadcrumbs
             className="mb-8"

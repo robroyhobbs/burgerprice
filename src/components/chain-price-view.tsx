@@ -158,7 +158,7 @@ export function ChainPriceView({
   const wowPct = s.wow?.pct ?? null;
 
   return (
-    <main className="prices-paper">
+    <main id="main-content" tabIndex={-1} className="prices-paper">
       <section className="max-w-7xl mx-auto px-6 pt-10 pb-4">
         <Breadcrumbs
           className="mb-4"

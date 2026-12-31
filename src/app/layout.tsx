@@ -76,6 +76,9 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased">
+        <nav aria-label="Skip links">
+          <a className="skip-link" href="#main-content">Skip to content</a>
+        </nav>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

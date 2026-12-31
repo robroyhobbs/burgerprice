@@ -21,7 +21,7 @@ export default async function Report(){
   if(!r)throw new Error("No complete affordability report available");
   const highest=r.rows[r.rows.length-1].minutes;
   return <><Header cities={headerCities(cities)}/>
-    <main className="affordability">
+    <main id="main-content" tabIndex={-1} className="affordability">
       <div className="kicker">BPI Research · Week of {formatWeek(r.week)} · {r.rows.length} US cities</div>
       <h1>Burger inflation and affordability</h1>
       {r.week!==week && <p>Showing the last complete week while this week’s prices come in.</p>}

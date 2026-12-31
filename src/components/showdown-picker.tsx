@@ -76,7 +76,7 @@ export function ShowdownPicker({
         <button
           type="button"
           onClick={swap}
-          className="shrink-0 rounded-full border border-gray-200 dark:border-grill-lighter px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
+          className="shrink-0 rounded-full border border-gray-200 dark:border-grill-lighter px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--signal)]"
           aria-label="Swap sides"
           title="Swap sides"
         >

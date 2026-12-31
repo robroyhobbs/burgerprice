@@ -88,7 +88,7 @@ export function FindYourCity({ cities }: FindYourCityProps) {
 
           <Link
             href="/cities"
-            className="text-sm text-gray-500 dark:text-gray-400 hover:text-ketchup dark:hover:text-mustard transition-colors"
+            className="text-sm text-[var(--muted)] hover:text-[var(--signal)]"
           >
             Browse all cities →
           </Link>
