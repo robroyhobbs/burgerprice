@@ -473,7 +473,7 @@ export function CityProfile({
                   <span
                     className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
                       p.category === "fast_food"
-                        ? "bg-yellow-50 text-yellow-600 dark:bg-yellow-950/30 dark:text-yellow-400"
+                        ? "bg-yellow-50 text-yellow-800 dark:bg-yellow-950/30 dark:text-yellow-400"
                         : p.category === "premium"
                           ? "bg-purple-50 text-purple-600 dark:bg-purple-950/30 dark:text-purple-400"
                           : "bg-blue-50 text-blue-600 dark:bg-blue-950/30 dark:text-blue-400"
@@ -672,7 +672,7 @@ export function CityProfile({
               Last {tapePrints.length} weeks
             </span>
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="region" aria-label="Recent weekly index values" tabIndex={0}>
             {tapePrints.map((print, i) => {
               const isLatest = i === tapePrints.length - 1;
               return (

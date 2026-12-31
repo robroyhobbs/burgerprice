@@ -190,7 +190,7 @@ export default async function NewsletterEditionPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <Header cities={headerCities(cities)} />
-      <main className="weekly-body">
+      <main id="main-content" tabIndex={-1} className="weekly-body">
         <div className="py-10 px-6">
           <div className="max-w-4xl mx-auto mb-6">
             <Breadcrumbs crumbs={crumbs} />

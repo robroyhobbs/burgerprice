@@ -14,7 +14,7 @@ export function Footer() {
           <Link href="/cities">All cities</Link>
           <Link href="/rankings">Weekly rankings</Link>
           <Link href="/prices">Chain prices</Link>
-          <Link href="/#city-showdown">Compare cities</Link>
+          <Link href="/#city-showdown">City showdown</Link>
         </nav>
         <nav aria-label="Research">
           <strong>Research</strong>

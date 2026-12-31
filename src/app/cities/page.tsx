@@ -222,7 +222,7 @@ export default async function CitiesPage({
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main className="directory-paper">
+      <main id="main-content" tabIndex={-1} className="directory-paper">
         <PrintDelayNotice weekOf={weekOf} />
         <div className="max-w-7xl mx-auto px-6 pt-6 pb-0">
           <Breadcrumbs

@@ -328,7 +328,7 @@ export default async function RankingsPage() {
         />
       ))}
       <Header cities={headerCities(cities)} />
-      <main className="ranks-paper">
+      <main id="main-content" tabIndex={-1} className="ranks-paper">
         <PrintDelayNotice weekOf={weekOf} />
         {/* Hero + national print */}
         <section className="max-w-7xl mx-auto px-6 pt-10 pb-4">

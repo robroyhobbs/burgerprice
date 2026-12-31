@@ -193,9 +193,9 @@ export function NewsletterEdition({
       <Section title="BURGER OF THE WEEK">
         <div className="bg-[#0f1a0f] border border-[#1a3a1a] rounded-xl p-5 mb-4">
           <div className="flex items-baseline justify-between mb-2">
-            <h4 className="text-green-300 font-bold text-lg font-mono">
+            <h3 className="text-green-300 font-bold text-lg font-mono">
               {sections.burgerOfTheWeek.burger}
-            </h4>
+            </h3>
             <span className="text-green-400 font-mono font-bold text-xl">
               ${sections.burgerOfTheWeek.price.toFixed(2)}
             </span>

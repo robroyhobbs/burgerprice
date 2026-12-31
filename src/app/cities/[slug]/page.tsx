@@ -192,7 +192,7 @@ export default async function CityPage({ params, searchParams }: CityPageProps) 
         />
       ) : null}
       <Header cities={headerCities(allCities)} />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <PrintDelayNotice weekOf={snap?.week_of ?? null} />
         <CityProfile
           budget={[7,10,15,20,25].includes(requested) ? requested : 10}

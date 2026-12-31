@@ -71,7 +71,7 @@ export default async function PricesIndexPage() {
       ))}
       <Header cities={header} />
       <PrintDelayNotice weekOf={weekOf} />
-      <main className="prices-paper">
+      <main id="main-content" tabIndex={-1} className="prices-paper">
         <section className="max-w-7xl mx-auto px-6 pt-10 pb-2">
           <Breadcrumbs
             className="mb-4"

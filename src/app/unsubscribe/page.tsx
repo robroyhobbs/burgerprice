@@ -15,7 +15,7 @@ type Props = { searchParams: Promise<{ token?: string; done?: string }> };
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-      <main className="min-h-[60vh] flex items-center justify-center px-6 py-20">
+      <main id="main-content" tabIndex={-1} className="min-h-[60vh] flex items-center justify-center px-6 py-20">
       <div className="max-w-md w-full rounded-3xl border border-gray-200 dark:border-grill-lighter bg-white dark:bg-grill-light p-10 text-center shadow-sm">
         <p className="font-mono text-xs tracking-widest text-ketchup mb-4">BPI · NEWSLETTER</p>
         {children}
